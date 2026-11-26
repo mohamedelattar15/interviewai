@@ -348,3 +348,75 @@ export function SkillChips({
     </div>
   );
 }
+
+
+export function HeadlineField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+
+  function save() {
+    onChange(draft.trim());
+    setEditing(false);
+  }
+
+  if (editing) {
+    return (
+      <div className="headline-block">
+        <label className="headline-label" htmlFor="headline">
+          Titre professionnel / statut
+        </label>
+        <input
+          id="headline"
+          className="headline-input"
+          autoFocus
+          maxLength={180}
+          placeholder="Étudiant Master, Développeur…"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              save();
+            }
+            if (event.key === "Escape") setEditing(false);
+          }}
+        />
+        <div className="headline-actions">
+          <button type="button" className="primary" onClick={save}>
+            Valider
+          </button>
+          <button type="button" onClick={() => setEditing(false)}>
+            Annuler
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="headline-block">
+      <span className="headline-label">Titre professionnel / statut</span>
+      <p className={`headline-text${value ? "" : " empty"}`}>
+        {value || "Aucun titre renseigné. Cliquez sur Modifier pour l’ajouter."}
+      </p>
+      <div className="headline-actions">
+        <button
+          type="button"
+          className="icon-button"
+          onClick={() => {
+            setDraft(value);
+            setEditing(true);
+          }}
+        >
+          Modifier
+        </button>
+      </div>
+    </div>
+  );
+}

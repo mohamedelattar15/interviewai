@@ -196,3 +196,19 @@ textarea { resize: vertical; line-height: 1.55; }
 .cv-row .file-drop { flex: 1 1 240px; padding: 12px 16px; text-align: left; }
 .cv-row .file-drop .hint { font-size: 12px; }
 .cv-row > button { flex: 0 0 auto; }
+
+/* Headline (title / status) */
+.headline-block { display: grid; gap: 6px; }
+.headline-label { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.headline-text {
+  margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px;
+  background: #fbfdfc; font-size: clamp(16px, 2vw, 19px); font-weight: 650; line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.headline-text.empty { color: var(--muted); font-weight: 500; font-style: italic; }
+.headline-input {
+  width: 100%; padding: 12px 14px; border: 1px solid var(--green); border-radius: 12px;
+  background: #fff; font-size: clamp(16px, 2vw, 19px); font-weight: 650; line-height: 1.4;
+}
+.headline-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.headline-actions .icon-button { min-height: 32px; padding: 4px 10px; font-size: 13px; }

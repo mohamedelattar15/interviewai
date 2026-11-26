@@ -7,6 +7,7 @@ import { CvImport } from "@/features/profile/CvImport";
 import {
   EducationList,
   ExperienceList,
+  HeadlineField,
   ProjectList,
   SkillChips,
   type ProjectItem,
@@ -178,14 +179,7 @@ export default function ProfilePage() {
             </div>
           </div>
           <form className="form" onSubmit={submitProfile}>
-            <label htmlFor="headline">Titre professionnel / statut</label>
-            <input
-              id="headline"
-              maxLength={180}
-              placeholder="Étudiant Master, Développeur…"
-              value={headline}
-              onChange={(event) => setHeadline(event.target.value)}
-            />
+            <HeadlineField value={headline} onChange={setHeadline} />
             <label>Compétences</label>
             <SkillChips skills={skills} onChange={setSkills} />
             <button className="primary" disabled={!profile}>
