@@ -203,14 +203,14 @@ export default function ProfilePage() {
       <section className="card">
         <div className="interview-head">
           <div>
-            <p className="eyebrow">Pr?paration</p>
-            <h1>Mon CV &amp; l?offre vis?e</h1>
+            <p className="eyebrow">Préparation</p>
+            <h1>Mon CV &amp; l’offre visée</h1>
             <p className="intro">
-              Importez votre CV ou saisissez votre parcours, ajoutez l?offre, puis lancez l?entretien.
+              Importez votre CV ou saisissez votre parcours, ajoutez l’offre, puis lancez l’entretien.
             </p>
           </div>
           <Link className="button primary" href="/">
-            Passer ? l?entretien ?
+            Passer à l’entretien →
           </Link>
         </div>
         {(error || message) && (
@@ -226,7 +226,7 @@ export default function ProfilePage() {
           <section className="card">
             <div className="section-head">
               <div>
-                <p className="eyebrow">?tape 1</p>
+                <p className="eyebrow">Étape 1</p>
                 <h2>CV</h2>
               </div>
             </div>
@@ -252,11 +252,11 @@ export default function ProfilePage() {
           <section className="card">
             <div className="section-head">
               <div>
-                <p className="eyebrow">?tape 2</p>
+                <p className="eyebrow">Étape 2</p>
                 <h2>Mon profil</h2>
               </div>
             </div>
-            <p className="intro">Saisie manuelle possible ? tout moment, avec ou sans CV.</p>
+            <p className="intro">Saisie manuelle possible à tout moment, avec ou sans CV.</p>
             <form className="form" onSubmit={submitProfile}>
               <div className="field-row">
                 <div>
@@ -264,16 +264,16 @@ export default function ProfilePage() {
                   <input
                     id="headline"
                     maxLength={180}
-                    placeholder="?tudiant Master, D?veloppeur?"
+                    placeholder="Étudiant Master, Développeur…"
                     value={headline}
                     onChange={(event) => setHeadline(event.target.value)}
                   />
                 </div>
                 <div>
-                  <label htmlFor="skills">Comp?tences</label>
+                  <label htmlFor="skills">Compétences</label>
                   <input
                     id="skills"
-                    placeholder="Python, FastAPI, SQL?"
+                    placeholder="Python, FastAPI, SQL…"
                     value={skills}
                     onChange={(event) => setSkills(event.target.value)}
                   />
@@ -294,20 +294,20 @@ export default function ProfilePage() {
           <section className="card">
             <div className="section-head">
               <div>
-                <p className="eyebrow">?tape 3</p>
-                <h2>Offre vis?e</h2>
+                <p className="eyebrow">Étape 3</p>
+                <h2>Offre visée</h2>
               </div>
             </div>
-            <p className="intro">L?IA utilise cette annonce pour cibler ses questions.</p>
+            <p className="intro">L’IA utilise cette annonce pour cibler ses questions.</p>
             <form className="form" onSubmit={submitJob}>
               <div className="field-row">
                 <div>
-                  <label htmlFor="title">Intitul? du poste</label>
+                  <label htmlFor="title">Intitulé du poste</label>
                   <input
                     id="title"
                     required
                     maxLength={180}
-                    placeholder="D?veloppeur Full-Stack"
+                    placeholder="Développeur Full-Stack"
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
                   />
@@ -330,7 +330,7 @@ export default function ProfilePage() {
                 rows={8}
                 minLength={20}
                 maxLength={20000}
-                placeholder="Collez ici l?annonce compl?te?"
+                placeholder="Collez ici l’annonce complète…"
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
               />

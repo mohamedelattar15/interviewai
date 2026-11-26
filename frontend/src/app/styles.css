@@ -15,6 +15,7 @@
 }
 
 * { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
 
 body {
   margin: 0;
@@ -90,6 +91,8 @@ textarea { resize: vertical; line-height: 1.55; }
 .row.between { justify-content: space-between; }
 .grid-2 { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .split-2 { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); align-items: start; }
+.split-2 > .stack { min-width: 0; }
+.split-2 > .stack > .card { margin: 0; }
 
 /* Forms */
 .form { display: grid; gap: 12px; }
@@ -137,7 +140,7 @@ textarea { resize: vertical; line-height: 1.55; }
 }
 
 /* Experience and education cards */
-.card-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.card-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
 .item-card {
   display: grid; gap: 8px; padding: 14px; border: 1px solid var(--line);
   border-radius: 12px; background: #fbfdfc;
@@ -148,6 +151,9 @@ textarea { resize: vertical; line-height: 1.55; }
 .item-body { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .item-body.clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .item-card .icon-button { min-height: 30px; padding: 2px 8px; font-size: 13px; }
+.item-card-head > div:first-child { min-width: 0; }
+.item-title, .item-meta, .item-body { overflow-wrap: anywhere; }
+.item-card .row { flex-wrap: nowrap; }
 .item-card.editing { border-color: var(--green); background: #fff; }
 .item-card input, .item-card textarea { font-size: 14px; }
 
@@ -158,7 +164,8 @@ textarea { resize: vertical; line-height: 1.55; }
 .card > .form { margin-top: 16px; }
 .card > .stack { margin-top: 16px; }
 .card > .card-grid { margin-top: 12px; }
-.field-row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.field-row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.field-row > div { min-width: 0; }
 .file-drop {
   display: grid; gap: 4px; padding: 18px; border: 1px dashed #c7d8d0; border-radius: 12px;
   background: #fbfdfc; cursor: pointer; text-align: center;
