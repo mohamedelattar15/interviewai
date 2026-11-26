@@ -8,6 +8,7 @@ import {
   EducationList,
   ExperienceList,
   ProjectList,
+  SkillChips,
   type ProjectItem,
 } from "@/features/profile/ProfileItems";
 import {
@@ -23,7 +24,7 @@ import {
 export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [headline, setHeadline] = useState("");
-  const [skills, setSkills] = useState("");
+  const [skills, setSkills] = useState<string[]>([]);
   const [experiences, setExperiences] = useState<Profile["experience"]>([]);
   const [educations, setEducations] = useState<Profile["education"]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
@@ -37,7 +38,7 @@ export default function ProfilePage() {
       .then((loaded) => {
         setProfile(loaded);
         setHeadline(loaded.headline ?? "");
-        setSkills(loaded.skills.join(", "));
+        setSkills(loaded.skills);
         setExperiences(loaded.experience);
         setEducations(loaded.education);
         setProjects(loaded.projects ?? []);
@@ -54,7 +55,7 @@ export default function ProfilePage() {
     try {
       const saved = await saveProfile({
         headline: headline.trim() || null,
-        skills: skills.split(",").map((item) => item.trim()).filter(Boolean),
+        skills,
         experience: experiences
           .filter((item) => item.role.trim())
           .map((item) => ({
@@ -107,7 +108,7 @@ export default function ProfilePage() {
       const saved = await confirmCvExtraction(cv.id);
       setProfile(saved);
       setHeadline(saved.headline ?? "");
-      setSkills(saved.skills.join(", "));
+      setSkills(saved.skills);
       setExperiences(saved.experience);
       setEducations(saved.education);
       setProjects(saved.projects ?? []);
@@ -185,13 +186,8 @@ export default function ProfilePage() {
               value={headline}
               onChange={(event) => setHeadline(event.target.value)}
             />
-            <label htmlFor="skills">Compétences</label>
-            <input
-              id="skills"
-              placeholder="Python, FastAPI, SQL…"
-              value={skills}
-              onChange={(event) => setSkills(event.target.value)}
-            />
+            <label>Compétences</label>
+            <SkillChips skills={skills} onChange={setSkills} />
             <button className="primary" disabled={!profile}>
               Enregistrer le profil
             </button>

@@ -283,3 +283,68 @@ export function ProjectList({
     </>
   );
 }
+
+
+export function SkillChips({
+  skills,
+  onChange,
+}: {
+  skills: string[];
+  onChange: (skills: string[]) => void;
+}) {
+  const [draft, setDraft] = useState("");
+
+  function commit() {
+    const value = draft.trim();
+    if (!value) return;
+    if (!skills.some((skill) => skill.toLowerCase() === value.toLowerCase())) {
+      onChange([...skills, value.slice(0, 80)]);
+    }
+    setDraft("");
+  }
+
+  return (
+    <div>
+      <div className="row" style={{ gap: 8 }}>
+        <input
+          aria-label="Ajouter une compétence"
+          placeholder="Ajouter une compétence puis Entrée"
+          maxLength={80}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === ",") {
+              event.preventDefault();
+              commit();
+            }
+            if (event.key === "Backspace" && !draft && skills.length > 0) {
+              onChange(skills.slice(0, -1));
+            }
+          }}
+          onBlur={commit}
+        />
+        <button type="button" onClick={commit} disabled={!draft.trim()}>
+          Ajouter
+        </button>
+      </div>
+      {skills.length === 0 ? (
+        <p className="chips-empty">Aucune compétence pour le moment.</p>
+      ) : (
+        <div className="chips">
+          {skills.map((skill) => (
+            <span className="chip" key={skill}>
+              {skill}
+              <button
+                type="button"
+                aria-label={`Retirer ${skill}`}
+                onClick={() => onChange(skills.filter((item) => item !== skill))}
+              >
+                \u00d7
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

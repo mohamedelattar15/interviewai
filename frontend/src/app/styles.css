@@ -177,3 +177,17 @@ textarea { resize: vertical; line-height: 1.55; }
 .file-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .file-name { flex: 1 1 160px; font-size: 14px; overflow-wrap: anywhere; }
 .sticky-actions { position: sticky; bottom: 12px; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 0 0; }
+
+/* Skill chips */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+  border: 1px solid #cfe0d7; border-radius: 99px; background: var(--green-soft);
+  color: var(--green-dark); font-size: 13px; font-weight: 600;
+}
+.chip button {
+  min-height: 0; padding: 0 2px; border: 0; background: none; color: inherit;
+  font-size: 14px; line-height: 1; opacity: .7;
+}
+.chip button:hover { opacity: 1; }
+.chips-empty { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
