@@ -191,3 +191,8 @@ textarea { resize: vertical; line-height: 1.55; }
 }
 .chip button:hover { opacity: 1; }
 .chips-empty { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+
+.cv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.cv-row .file-drop { flex: 1 1 240px; padding: 12px 16px; text-align: left; }
+.cv-row .file-drop .hint { font-size: 12px; }
+.cv-row > button { flex: 0 0 auto; }

@@ -58,7 +58,7 @@ export function CvImport({
 
   return (
     <div className="stack">
-      <form className="form" onSubmit={submit}>
+      <form className="cv-row" onSubmit={submit}>
         <label className="file-drop" htmlFor="cv">
           <input
             id="cv"
