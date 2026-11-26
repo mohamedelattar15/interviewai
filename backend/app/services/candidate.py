@@ -1,3 +1,4 @@
+import logging
 from uuid import UUID
 
 from fastapi import HTTPException, UploadFile
@@ -29,6 +30,8 @@ from app.services.cv_storage import (
     stored_path,
 )
 from app.services.llm import LLMError
+
+logger = logging.getLogger("interviewai.candidate")
 
 
 def profile_response(profile: CandidateProfile) -> ProfileResponse:
@@ -249,4 +252,10 @@ async def confirm_extraction(db: AsyncSession, cv_id: UUID, user: User) -> Profi
     )
     extraction.review_status = "confirmed"
     await db.commit()
+    logger.info(
+        "cv_profile_confirmed user_id=%s experiences=%s educations=%s",
+        user.id,
+        len(extracted.experience),
+        len(extracted.education),
+    )
     return profile

@@ -16,6 +16,8 @@ Rules:
 - Do not comment on accent, voice, emotion, personality, appearance, age, gender or nationality.
 - If the input is insufficient, use empty strings or empty lists instead of inventing facts.
 TASK: Extract structured information from the CV text. Include only facts stated in the text.
+Return EVERY experience, internship and academic project as a separate experience entry; do not merge them.
+For a student, put internships and academic projects in "experience" as well as in "projects".
 Always copy date ranges exactly as written in the text into the "years" fields;
 never leave them empty when present.
 Return json shaped like:

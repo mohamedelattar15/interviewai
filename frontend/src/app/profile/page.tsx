@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { EducationList, ExperienceList } from "@/features/profile/ProfileItems";
 import {
   analyzeCv,
   confirmCvExtraction,
@@ -299,137 +300,8 @@ export default function ProfilePage() {
               <label htmlFor="skills">Compétences (séparées par des virgules)</label>
               <input id="skills" value={skills} onChange={(event) => setSkills(event.target.value)} />
 
-              <div className="row between" style={{ marginTop: 10 }}>
-                <h3 style={{ margin: 0 }}>Expériences &amp; Projets académiques</h3>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setExperiences([...experiences, { role: "", organization: "", period: "", summary: "" }])
-                  }
-                >
-                  + Ajouter
-                </button>
-              </div>
-              {experiences.length === 0 && (
-                <p className="muted">Aucune expérience ou projet ajouté pour le moment.</p>
-              )}
-              {experiences.map((item, index) => (
-                <div className="consent-box" key={`exp-edit-${index}`}>
-                  <div className="row between">
-                    <strong>Expérience / Projet #{index + 1}</strong>
-                    <button
-                      type="button"
-                      onClick={() => setExperiences(experiences.filter((_, i) => i !== index))}
-                    >
-                      Supprimer
-                    </button>
-                  </div>
-                  <input
-                    placeholder="Poste ou nom du projet (ex. Stage Dev, Projet PFE...)"
-                    maxLength={180}
-                    value={item.role}
-                    onChange={(event) =>
-                      setExperiences(
-                        experiences.map((exp, i) => (i === index ? { ...exp, role: event.target.value } : exp)),
-                      )
-                    }
-                  />
-                  <div className="grid-2">
-                    <input
-                      placeholder="Entreprise / École / Projet académique"
-                      maxLength={180}
-                      value={item.organization ?? ""}
-                      onChange={(event) =>
-                        setExperiences(
-                          experiences.map((exp, i) =>
-                            i === index ? { ...exp, organization: event.target.value } : exp,
-                          ),
-                        )
-                      }
-                    />
-                    <input
-                      placeholder="Période (ex. 2024 - 2025)"
-                      maxLength={80}
-                      value={item.period ?? ""}
-                      onChange={(event) =>
-                        setExperiences(
-                          experiences.map((exp, i) =>
-                            i === index ? { ...exp, period: event.target.value } : exp,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                  <textarea
-                    rows={2}
-                    placeholder="Résumé des réalisations ou technologies utilisées..."
-                    maxLength={2000}
-                    value={item.summary ?? ""}
-                    onChange={(event) =>
-                      setExperiences(
-                        experiences.map((exp, i) => (i === index ? { ...exp, summary: event.target.value } : exp)),
-                      )
-                    }
-                  />
-                </div>
-              ))}
-
-              <div className="row between" style={{ marginTop: 10 }}>
-                <h3 style={{ margin: 0 }}>Formations / Diplômes</h3>
-                <button
-                  type="button"
-                  onClick={() => setEducations([...educations, { degree: "", institution: "", period: "" }])}
-                >
-                  + Ajouter
-                </button>
-              </div>
-              {educations.map((edu, index) => (
-                <div className="consent-box" key={`edu-edit-${index}`}>
-                  <div className="row between">
-                    <strong>Formation #{index + 1}</strong>
-                    <button
-                      type="button"
-                      onClick={() => setEducations(educations.filter((_, i) => i !== index))}
-                    >
-                      Supprimer
-                    </button>
-                  </div>
-                  <input
-                    placeholder="Diplôme / Filière (ex. Master Génie Logiciel)"
-                    maxLength={180}
-                    value={edu.degree}
-                    onChange={(event) =>
-                      setEducations(
-                        educations.map((item, i) => (i === index ? { ...item, degree: event.target.value } : item)),
-                      )
-                    }
-                  />
-                  <div className="grid-2">
-                    <input
-                      placeholder="École / Université"
-                      maxLength={180}
-                      value={edu.institution ?? ""}
-                      onChange={(event) =>
-                        setEducations(
-                          educations.map((item, i) =>
-                            i === index ? { ...item, institution: event.target.value } : item,
-                          ),
-                        )
-                      }
-                    />
-                    <input
-                      placeholder="Années (ex. 2023 - 2025)"
-                      maxLength={80}
-                      value={edu.period ?? ""}
-                      onChange={(event) =>
-                        setEducations(
-                          educations.map((item, i) => (i === index ? { ...item, period: event.target.value } : item)),
-                        )
-                      }
-                    />
-                  </div>
-                </div>
-              ))}
+              <ExperienceList items={experiences} onChange={setExperiences} />
+              <EducationList items={educations} onChange={setEducations} />
 
               <button className="primary" disabled={!profile}>
                 Enregistrer le profil
