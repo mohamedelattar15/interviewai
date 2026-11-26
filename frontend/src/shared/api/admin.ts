@@ -28,7 +28,7 @@ export interface UsageRequest {
 
 async function get<T>(path: string): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, { credentials: "include" });
-  if (response.status === 403) throw new Error("Acc?s r?serv? aux administrateurs.");
+  if (response.status === 403) throw new Error("Accès réservé aux administrateurs.");
   if (!response.ok) throw new Error("Chargement impossible.");
   return (await response.json()) as T;
 }

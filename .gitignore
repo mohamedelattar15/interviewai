@@ -16,3 +16,4 @@ node_modules/
 *.log
 private_uploads/
 **/private_uploads/
+*.tsbuildinfo
