@@ -284,7 +284,10 @@ export default function ProfilePage() {
           <section className="card">
             <p className="eyebrow">Profil candidat</p>
             <h2>Mon profil</h2>
-            <p className="intro">Prérempli par l’IA depuis votre CV. Modifiable à tout moment.</p>
+            <p className="intro">
+              Saisie manuelle possible à tout moment. Si vous envoyez un CV, l’IA peut préremplir ces
+              champs, que vous pouvez ensuite corriger.
+            </p>
             <form className="form" onSubmit={submitProfile} style={{ marginTop: 14 }}>
               <label htmlFor="headline">Titre professionnel / Statut (ex. Étudiant Master, Développeur)</label>
               <input
