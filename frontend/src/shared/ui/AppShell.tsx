@@ -3,9 +3,8 @@ import type { ReactNode } from "react";
 
 const LINKS = [
   { href: "/", label: "Entretien" },
+  { href: "/profile", label: "Profil & CV" },
   { href: "/history", label: "Historique" },
-  { href: "/profile", label: "Profil" },
-  { href: "/account", label: "Compte" },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {

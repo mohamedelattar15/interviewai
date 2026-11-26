@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   getConsent,
+  getProfile,
   listJobDescriptions,
   saveConsent,
   type ConsentStatus,
@@ -54,6 +56,8 @@ export function InterviewPanel({ language }: { language: Language }) {
   const [difficulty, setDifficulty] = useState<Difficulty>("intermediate");
   const [jobs, setJobs] = useState<JobDescriptionSummary[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string>("");
+  const [hasProfileContext, setHasProfileContext] = useState<boolean | null>(null);
+  const [finishedSessionId, setFinishedSessionId] = useState<string | null>(null);
   const [rawTranscript, setRawTranscript] = useState("");
   const [confirmedTranscript, setConfirmedTranscript] = useState("");
   const [inputMethod, setInputMethod] = useState<InputMethod>("speech");
@@ -127,6 +131,7 @@ export function InterviewPanel({ language }: { language: Language }) {
     answerStartedAt.current = new Date().toISOString();
     if (nextTurn.kind === "closing") {
       setStatus("finished");
+      setFinishedSessionId(sessionId.current);
       if (speechOutputAvailable() && hasVoice(nextTurn.language)) {
         void speak(nextTurn.text, nextTurn.language).catch(() => undefined);
       }
@@ -148,6 +153,7 @@ export function InterviewPanel({ language }: { language: Language }) {
   async function start() {
     setStatus("starting");
     setError("");
+    setFinishedSessionId(null);
     try {
       const created = await createInterview({
         language,
@@ -225,9 +231,16 @@ export function InterviewPanel({ language }: { language: Language }) {
     void getConsent()
       .then((loaded) => {
         setConsent(loaded);
-        return listJobDescriptions()
-          .then(setJobs)
-          .catch(() => undefined);
+        return Promise.all([
+          listJobDescriptions()
+            .then(setJobs)
+            .catch(() => undefined),
+          getProfile()
+            .then((profile) => {
+              setHasProfileContext(Boolean(profile.headline || profile.skills.length > 0));
+            })
+            .catch(() => undefined),
+        ]);
       })
       .catch((cause: unknown) => {
         setConsent(null);
@@ -274,6 +287,12 @@ export function InterviewPanel({ language }: { language: Language }) {
           Certains navigateurs envoient l’audio de reconnaissance à un service distant. L’entretien est tour par
           tour : la question suivante arrive après chaque réponse confirmée.
         </p>
+        {hasProfileContext === false || (hasProfileContext !== null && jobs.length === 0) ? (
+          <p className="notice">
+            Astuce : ajoutez votre CV et l’offre d’emploi visée dans{" "}
+            <Link href="/profile">Profil &amp; CV</Link> pour obtenir des questions ciblées.
+          </p>
+        ) : null}
         {consent && consent.processing !== "granted" && (
           <div className="consent-box">
             <strong>Avis de confidentialité</strong>
@@ -399,6 +418,25 @@ export function InterviewPanel({ language }: { language: Language }) {
             </div>
           </div>
           <p className="question">{turn.text}</p>
+          {status === "finished" && (
+            <div className="actions">
+              {finishedSessionId && (
+                <Link className="button primary" href={`/history?session=${finishedSessionId}`}>
+                  Voir mon rapport
+                </Link>
+              )}
+              <button
+                onClick={() => {
+                  sessionId.current = null;
+                  setFinishedSessionId(null);
+                  setTurn(null);
+                  setStatus("idle");
+                }}
+              >
+                Nouvel entretien
+              </button>
+            </div>
+          )}
           {status !== "finished" && (
             <>
               <div>

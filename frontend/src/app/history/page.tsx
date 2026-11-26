@@ -26,7 +26,13 @@ export default function HistoryPage() {
 
   useEffect(() => {
     void listInterviews()
-      .then(setInterviews)
+      .then((list) => {
+        setInterviews(list);
+        const targetId = new URLSearchParams(window.location.search).get("session");
+        if (targetId && list.some((item) => item.id === targetId)) {
+          void open(targetId);
+        }
+      })
       .catch((cause: unknown) =>
         setError(cause instanceof Error ? cause.message : "Historique indisponible."),
       );
