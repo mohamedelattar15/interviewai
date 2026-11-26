@@ -179,6 +179,18 @@ textarea { resize: vertical; line-height: 1.55; }
 .sticky-actions { position: sticky; bottom: 12px; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 0 0; }
 
 /* Skill chips */
+.skill-editor {
+  display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: #fbfdfc;
+}
+.skill-editor:focus-within { border-color: var(--green); background: #fff; }
+.skill-editor input {
+  flex: 1; min-width: 0; padding: 6px 0; border: 0; background: none; font-size: 14px;
+}
+.skill-editor input:focus-visible { outline: none; }
+.skill-editor button { min-height: 34px; padding: 4px 14px; font-size: 13px; }
+.skill-hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+.skill-count { margin: 10px 0 0; color: var(--muted); font-size: 12px; font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;

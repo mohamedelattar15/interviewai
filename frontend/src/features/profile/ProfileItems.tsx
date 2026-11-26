@@ -305,10 +305,10 @@ export function SkillChips({
 
   return (
     <div>
-      <div className="row" style={{ gap: 8 }}>
+      <div className="skill-editor">
         <input
           aria-label="Ajouter une compétence"
-          placeholder="Ajouter une compétence puis Entrée"
+          placeholder="Ex. Python, FastAPI, SQL…"
           maxLength={80}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
@@ -323,27 +323,33 @@ export function SkillChips({
           }}
           onBlur={commit}
         />
-        <button type="button" onClick={commit} disabled={!draft.trim()}>
-          Ajouter
+        <button type="button" className="primary" onClick={commit} disabled={!draft.trim()}>
+          + Ajouter
         </button>
       </div>
+      <p className="skill-hint">Entrée ou virgule pour ajouter · Retour arrière pour retirer la dernière</p>
       {skills.length === 0 ? (
         <p className="chips-empty">Aucune compétence pour le moment.</p>
       ) : (
-        <div className="chips">
-          {skills.map((skill) => (
-            <span className="chip" key={skill}>
-              {skill}
-              <button
-                type="button"
-                aria-label={`Retirer ${skill}`}
-                onClick={() => onChange(skills.filter((item) => item !== skill))}
-              >
-                ×
-              </button>
-            </span>
-          ))}
-        </div>
+        <>
+          <p className="skill-count">
+            {skills.length} compétence{skills.length > 1 ? "s" : ""}
+          </p>
+          <div className="chips">
+            {skills.map((skill) => (
+              <span className="chip" key={skill}>
+                {skill}
+                <button
+                  type="button"
+                  aria-label={`Retirer ${skill}`}
+                  onClick={() => onChange(skills.filter((item) => item !== skill))}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
