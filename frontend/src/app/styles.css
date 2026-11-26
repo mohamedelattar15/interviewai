@@ -150,3 +150,21 @@ textarea { resize: vertical; line-height: 1.55; }
 .item-card .icon-button { min-height: 30px; padding: 2px 8px; font-size: 13px; }
 .item-card.editing { border-color: var(--green); background: #fff; }
 .item-card input, .item-card textarea { font-size: 14px; }
+
+/* Profile layout */
+.section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.section-head h2 { margin: 0; }
+.section-head .eyebrow { margin: 0; }
+.card > .form { margin-top: 16px; }
+.card > .stack { margin-top: 16px; }
+.card > .card-grid { margin-top: 12px; }
+.field-row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.file-drop {
+  display: grid; gap: 4px; padding: 18px; border: 1px dashed #c7d8d0; border-radius: 12px;
+  background: #fbfdfc; cursor: pointer; text-align: center;
+}
+.file-drop input { display: none; }
+.file-drop-title { font-weight: 700; }
+.file-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.file-name { flex: 1 1 160px; font-size: 14px; overflow-wrap: anywhere; }
+.sticky-actions { position: sticky; bottom: 12px; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 0 0; }

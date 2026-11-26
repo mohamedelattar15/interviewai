@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { CvImport } from "@/features/profile/CvImport";
 import { EducationList, ExperienceList } from "@/features/profile/ProfileItems";
 import {
   analyzeCv,
@@ -202,103 +203,82 @@ export default function ProfilePage() {
       <section className="card">
         <div className="interview-head">
           <div>
-            <p className="eyebrow">Préparation</p>
-            <h1>Mon CV &amp; l’offre visée</h1>
+            <p className="eyebrow">Pr?paration</p>
+            <h1>Mon CV &amp; l?offre vis?e</h1>
             <p className="intro">
-              1. Importez votre CV (l’IA remplit votre profil) · 2. Collez l’offre d’emploi · 3. Lancez l’entretien.
+              Importez votre CV ou saisissez votre parcours, ajoutez l?offre, puis lancez l?entretien.
             </p>
           </div>
           <Link className="button primary" href="/">
-            Passer à l’entretien →
+            Passer ? l?entretien ?
           </Link>
         </div>
-        {error && (
-          <p className="notice" role="alert" style={{ marginTop: 16 }}>
-            {error}
-          </p>
-        )}
-        {message && (
-          <p className="success-note" role="status" style={{ marginTop: 16 }}>
-            {message}
-          </p>
+        {(error || message) && (
+          <div className="stack" style={{ marginTop: 16 }}>
+            {error && <p className="notice" role="alert">{error}</p>}
+            {message && <p className="success-note" role="status">{message}</p>}
+          </div>
         )}
       </section>
 
       <div className="split-2">
         <div className="stack">
           <section className="card">
-            <p className="eyebrow">Votre dossier</p>
-            <h2>Importer mon CV (PDF)</h2>
-            <p className="intro">5 Mo max. L’IA extrait automatiquement votre parcours.</p>
-            <form className="form" onSubmit={submitCv} style={{ marginTop: 14 }}>
-              <label htmlFor="cv">Fichier PDF</label>
-              <input
-                id="cv"
-                type="file"
-                accept="application/pdf,.pdf"
-                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              />
-              <button className="primary" disabled={!file || uploading || analyzing}>
-                {uploading || analyzing ? "Analyse en cours…" : "Envoyer et analyser le CV"}
-              </button>
-            </form>
-            {cv && (
-              <div className="stack" style={{ marginTop: 16 }}>
-                <p className="success-note">
-                  {cv.file_name} ({Math.round(cv.size_bytes / 1024)} Ko) · {CV_STATUS[cv.status]}{" "}
-                  <button type="button" onClick={() => void removeCv()}>
-                    Supprimer
-                  </button>
-                </p>
-                {!extraction && (
-                  <div className="row">
-                    <button type="button" disabled={analyzing} onClick={() => void runAnalysis()}>
-                      {analyzing ? "Analyse par l’IA…" : "Extraire les informations avec l’IA"}
-                    </button>
-                  </div>
-                )}
+            <div className="section-head">
+              <div>
+                <p className="eyebrow">?tape 1</p>
+                <h2>CV</h2>
               </div>
-            )}
-            {extraction && (
-              <div className="stack" style={{ marginTop: 16 }}>
-                <h3>
-                  Résumé extrait{" "}
-                  <span className="badge">
-                    {extraction.review_status === "confirmed" ? "appliqué" : "non vérifié"}
-                  </span>
-                </h3>
-                <p className="intro">{extraction.extracted.headline || "Titre non détecté"}</p>
-                <p className="muted">
-                  Compétences : {extraction.extracted.skills.slice(0, 10).join(", ") || "aucune détectée"}
-                </p>
-                {extraction.review_status === "unverified" && (
-                  <div className="row">
-                    <button className="primary" type="button" onClick={() => void applyExtraction()}>
-                      Appliquer au profil
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
+            </div>
+            <CvImport
+              cv={cv}
+              extraction={extraction}
+              onUploaded={(document) => {
+                setCv(document);
+                setExtraction(null);
+                setMessage("CV envoy?. Lancez l?extraction pour pr?remplir le profil.");
+              }}
+              onAnalyzed={runAnalysis}
+              onApplied={applyExtraction}
+              onRemoved={() => {
+                setCv(null);
+                setExtraction(null);
+                setMessage("CV supprim?.");
+              }}
+              onError={setError}
+            />
           </section>
 
           <section className="card">
-            <p className="eyebrow">Profil candidat</p>
-            <h2>Mon profil</h2>
-            <p className="intro">
-              Saisie manuelle possible à tout moment. Si vous envoyez un CV, l’IA peut préremplir ces
-              champs, que vous pouvez ensuite corriger.
-            </p>
-            <form className="form" onSubmit={submitProfile} style={{ marginTop: 14 }}>
-              <label htmlFor="headline">Titre professionnel / Statut (ex. Étudiant Master, Développeur)</label>
-              <input
-                id="headline"
-                maxLength={180}
-                value={headline}
-                onChange={(event) => setHeadline(event.target.value)}
-              />
-              <label htmlFor="skills">Compétences (séparées par des virgules)</label>
-              <input id="skills" value={skills} onChange={(event) => setSkills(event.target.value)} />
+            <div className="section-head">
+              <div>
+                <p className="eyebrow">?tape 2</p>
+                <h2>Mon profil</h2>
+              </div>
+            </div>
+            <p className="intro">Saisie manuelle possible ? tout moment, avec ou sans CV.</p>
+            <form className="form" onSubmit={submitProfile}>
+              <div className="field-row">
+                <div>
+                  <label htmlFor="headline">Titre professionnel / statut</label>
+                  <input
+                    id="headline"
+                    maxLength={180}
+                    placeholder="?tudiant Master, D?veloppeur?"
+                    value={headline}
+                    onChange={(event) => setHeadline(event.target.value)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="skills">Comp?tences</label>
+                  <input
+                    id="skills"
+                    placeholder="Python, FastAPI, SQL?"
+                    value={skills}
+                    onChange={(event) => setSkills(event.target.value)}
+                  />
+                </div>
+              </div>
 
               <ExperienceList items={experiences} onChange={setExperiences} />
               <EducationList items={educations} onChange={setEducations} />
@@ -312,51 +292,62 @@ export default function ProfilePage() {
 
         <div className="stack">
           <section className="card">
-            <p className="eyebrow">Poste visé</p>
-            <h2>Coller l’offre d’emploi</h2>
-            <p className="intro">L’IA utilisera cette annonce pour cibler ses questions.</p>
-            <form className="form" onSubmit={submitJob} style={{ marginTop: 14 }}>
-              <label htmlFor="title">Intitulé du poste</label>
-              <input
-                id="title"
-                required
-                maxLength={180}
-                placeholder="Ex. Développeur Full-Stack"
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-              />
-              <label htmlFor="company">Entreprise (facultatif)</label>
-              <input
-                id="company"
-                maxLength={180}
-                value={company}
-                onChange={(event) => setCompany(event.target.value)}
-              />
-              <label htmlFor="description">Texte de l’offre</label>
+            <div className="section-head">
+              <div>
+                <p className="eyebrow">?tape 3</p>
+                <h2>Offre vis?e</h2>
+              </div>
+            </div>
+            <p className="intro">L?IA utilise cette annonce pour cibler ses questions.</p>
+            <form className="form" onSubmit={submitJob}>
+              <div className="field-row">
+                <div>
+                  <label htmlFor="title">Intitul? du poste</label>
+                  <input
+                    id="title"
+                    required
+                    maxLength={180}
+                    placeholder="D?veloppeur Full-Stack"
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="company">Entreprise</label>
+                  <input
+                    id="company"
+                    maxLength={180}
+                    placeholder="Facultatif"
+                    value={company}
+                    onChange={(event) => setCompany(event.target.value)}
+                  />
+                </div>
+              </div>
+              <label htmlFor="description">Description</label>
               <textarea
                 id="description"
                 required
-                rows={10}
+                rows={8}
                 minLength={20}
                 maxLength={20000}
-                placeholder="Collez ici les missions et compétences demandées…"
+                placeholder="Collez ici l?annonce compl?te?"
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
               />
-              <button className="primary">Enregistrer l’offre</button>
+              <button className="primary">Ajouter la description</button>
             </form>
             {jobs.length > 0 && (
-              <div className="stack" style={{ marginTop: 20 }}>
-                <h3>Offres enregistrées</h3>
-                <ul className="list">
-                  {jobs.map((job) => (
-                    <li key={job.id}>
-                      <strong>{job.title}</strong>
-                      {job.company ? ` — ${job.company}` : ""}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <ul className="list" style={{ marginTop: 16 }}>
+                {jobs.map((job) => (
+                  <li key={job.id}>
+                    <strong>{job.title}</strong>
+                    {job.company ? ` ? ${job.company}` : ""}
+                    <span className="item-meta">
+                      {new Date(job.created_at).toLocaleDateString("fr-FR")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         </div>
