@@ -142,7 +142,7 @@ export default function ProfilePage() {
         )}
       </section>
 
-      <div className="split-2">
+      <div className="stack">
         <section className="card">
           <div className="section-head">
             <div>
