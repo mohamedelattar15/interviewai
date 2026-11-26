@@ -4,7 +4,7 @@ The endpoints below are a starting contract. Request and response models should 
 
 ## 1. API conventions
 
-- Base path: `/api/v1`
+- Base path: `/api/v1`.
 - JSON for ordinary requests and responses.
 - Multipart upload for CV files.
 - ISO 8601 UTC timestamps.
