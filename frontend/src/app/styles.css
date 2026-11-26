@@ -79,6 +79,7 @@ textarea { resize: vertical; line-height: 1.55; }
 .page-shell { width: 100%; flex: 1; padding: clamp(20px, 3vw, 36px) clamp(16px, 4vw, 32px); }
 .container { width: min(100%, 1060px); margin: 0 auto; display: grid; gap: 24px; }
 .container.narrow { width: min(100%, 480px); }
+.container.narrow-wide { width: min(100%, 760px); }
 
 /* Cards */
 .card { padding: clamp(20px, 3vw, 28px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
@@ -166,6 +167,7 @@ textarea { resize: vertical; line-height: 1.55; }
 .card > .card-grid { margin-top: 12px; }
 .field-row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
 .field-row > div { min-width: 0; }
+.field-row label { display: block; margin-bottom: 4px; }
 .file-drop {
   display: grid; gap: 4px; padding: 18px; border: 1px dashed #c7d8d0; border-radius: 12px;
   background: #fbfdfc; cursor: pointer; text-align: center;

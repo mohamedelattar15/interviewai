@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 const LINKS = [
   { href: "/", label: "Entretien" },
   { href: "/profile", label: "Profil & CV" },
+  { href: "/job", label: "Offre" },
   { href: "/history", label: "Historique" },
 ];
 
