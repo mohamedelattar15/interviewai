@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, File, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import current_active_user
+from app.core.config import get_settings
 from app.db.session import get_async_session
 from app.models import User
 from app.schemas.candidate import (
@@ -33,6 +34,7 @@ from app.services.candidate import (
 from app.services.consent import latest_decision, notice_text, notice_version, record_decision
 from app.services.deletion import delete_account
 from app.services.usage import usage_summary
+from app.workflows.state import Language
 
 router = APIRouter(tags=["candidate context"])
 
@@ -109,10 +111,11 @@ async def remove_cv(
 @router.post("/cv/{cv_id}/analyze", response_model=CvExtractionResponse)
 async def analyze(
     cv_id: UUID,
+    language: Language = "fr",
     db: AsyncSession = Depends(get_async_session),
     user: User = Depends(current_active_user),
 ) -> CvExtractionResponse:
-    return await analyze_cv(db, cv_id, user, "fr")
+    return await analyze_cv(db, cv_id, user, language)
 
 
 @router.post("/cv/{cv_id}/confirm", response_model=ProfileResponse)
@@ -144,6 +147,14 @@ async def my_usage(
 async def read_consent(
     db: AsyncSession = Depends(get_async_session), user: User = Depends(current_active_user)
 ) -> ConsentStatus:
+    settings = get_settings()
+    if settings.local_no_auth and settings.app_env == "development":
+        return ConsentStatus(
+            notice_version=notice_version(),
+            notice_text=notice_text(),
+            processing="granted",
+            history_retention="granted",
+        )
     return ConsentStatus(
         notice_version=notice_version(),
         notice_text=notice_text(),

@@ -94,12 +94,17 @@ async def profile_snapshot(db: AsyncSession, user_id: UUID) -> str:
     return "\n".join(part for part in parts if part)[:1500]
 
 
-async def job_snapshot(db: AsyncSession, user_id: UUID) -> str:
-    job = await db.scalar(
-        select(JobDescription)
-        .where(JobDescription.user_id == user_id)
-        .order_by(JobDescription.created_at.desc())
-    )
+async def job_snapshot(db: AsyncSession, user_id: UUID, job_id: UUID | None = None) -> str:
+    if job_id is not None:
+        job = await db.scalar(
+            select(JobDescription).where(JobDescription.id == job_id, JobDescription.user_id == user_id)
+        )
+    else:
+        job = await db.scalar(
+            select(JobDescription)
+            .where(JobDescription.user_id == user_id)
+            .order_by(JobDescription.created_at.desc())
+        )
     if job is None:
         return ""
     return f"{job.title} ({job.company or 'n/a'}): {job.description_text}"[:1500]
@@ -141,13 +146,18 @@ async def create_interview(
     )
 
 
-async def initial_state(db: AsyncSession, interview: InterviewSession, user_id: UUID) -> dict:
+async def initial_state(
+    db: AsyncSession,
+    interview: InterviewSession,
+    user_id: UUID,
+    job_description_id: UUID | None = None,
+) -> dict:
     return {
         "interview_id": str(interview.id),
         "user_id": str(user_id),
         "thread_id": str(interview.thread_id),
         "candidate_profile_snapshot": await profile_snapshot(db, user_id),
-        "job_description_snapshot": await job_snapshot(db, user_id),
+        "job_description_snapshot": await job_snapshot(db, user_id, job_description_id),
         "language": interview.language,
         "interview_type": interview.interview_type,
         "difficulty": interview.difficulty,
@@ -160,14 +170,20 @@ async def initial_state(db: AsyncSession, interview: InterviewSession, user_id: 
     }
 
 
-async def start_interview(db: AsyncSession, graph, interview_id: UUID, user_id: UUID) -> TurnResponse:
+async def start_interview(
+    db: AsyncSession,
+    graph,
+    interview_id: UUID,
+    user_id: UUID,
+    job_description_id: UUID | None = None,
+) -> TurnResponse:
     async with db.begin():
         interview = await owned_interview(db, interview_id, user_id, lock=True)
         config = graph_config(interview)
         if interview.status != "created":
             snapshot = await graph.aget_state(config)
             return turn_response(interview, snapshot.values)
-        state = await initial_state(db, interview, user_id)
+        state = await initial_state(db, interview, user_id, job_description_id)
     logger.info("interview_planning interview_id=%s", interview_id)
     try:
         values = await asyncio.wait_for(
@@ -190,6 +206,8 @@ async def start_interview(db: AsyncSession, graph, interview_id: UUID, user_id: 
 
 
 def session_expired(interview: InterviewSession) -> bool:
+    if interview.started_at is None:
+        return False
     return datetime.now(timezone.utc) > interview.started_at + timedelta(
         seconds=interview.duration_limit_seconds
     )
@@ -287,10 +305,7 @@ async def end_interview(
 async def purge_session_content(db: AsyncSession, interview: InterviewSession) -> None:
     """No history retention: drop answers, evaluations and checkpoints at completion."""
     await db.execute(delete(AnswerEvent).where(AnswerEvent.session_id == interview.id))
-    for question in await db.scalars(
-        select(InterviewQuestion).where(InterviewQuestion.session_id == interview.id)
-    ):
-        await db.delete(question)
+    await db.execute(delete(InterviewQuestion).where(InterviewQuestion.session_id == interview.id))
     await db.commit()
     await delete_thread_checkpoints(db, [str(interview.thread_id)])
 

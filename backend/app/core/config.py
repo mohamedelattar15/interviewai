@@ -9,6 +9,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 class Settings(BaseSettings):
     app_env: str = "development"
+    local_no_auth: bool = False
     database_url: str = "postgresql+asyncpg://interviewai:local_dev_only_change_me@localhost:5434/interviewai"
     auth_secret_key: str = "local-development-secret-change-before-deployment"
     frontend_url: str = "http://localhost:3000"

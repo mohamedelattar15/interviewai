@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.models import ConsentRecord, User
 
 NOTICE_PATH = Path(__file__).resolve().parents[1] / "core" / "privacy_notice.txt"
@@ -46,9 +47,15 @@ async def record_decision(db: AsyncSession, user: User, purpose: str, decision: 
 
 
 async def require_processing_consent(db: AsyncSession, user: User) -> None:
+    settings = get_settings()
+    if settings.local_no_auth and settings.app_env == "development":
+        return
     if await latest_decision(db, user.id, "processing") != "granted":
         raise HTTPException(status_code=403, detail="CONSENT_REQUIRED")
 
 
 async def history_retention_granted(db: AsyncSession, user: User) -> bool:
+    settings = get_settings()
+    if settings.local_no_auth and settings.app_env == "development":
+        return True
     return await latest_decision(db, user.id, "history_retention") == "granted"

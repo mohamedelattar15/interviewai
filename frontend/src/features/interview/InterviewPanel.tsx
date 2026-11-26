@@ -1,14 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { getConsent, saveConsent, type ConsentStatus } from "@/shared/api/candidate";
+import {
+  getConsent,
+  listJobDescriptions,
+  saveConsent,
+  type ConsentStatus,
+  type JobDescriptionSummary,
+} from "@/shared/api/candidate";
 import {
   createInterview,
   endInterview,
   submitAnswer,
   startInterview,
+  type Difficulty,
   type InputMethod,
   type InterviewTurn,
+  type InterviewType,
   type Language,
 } from "@/shared/api/interviews";
 import {
@@ -18,6 +26,7 @@ import {
   speechInputAvailable,
   speechOutputAvailable,
   speak,
+  subscribeVoicesChanged,
   type SpeechCapabilities,
   type SpeechInputController,
 } from "@/shared/voice/browserVoice";
@@ -40,6 +49,11 @@ export function InterviewPanel({ language }: { language: Language }) {
   const [status, setStatus] = useState<Status>("idle");
   const [turn, setTurn] = useState<InterviewTurn | null>(null);
   const [questionIndex, setQuestionIndex] = useState(0);
+  const [maxQuestions, setMaxQuestions] = useState(3);
+  const [interviewType, setInterviewType] = useState<InterviewType>("technical");
+  const [difficulty, setDifficulty] = useState<Difficulty>("intermediate");
+  const [jobs, setJobs] = useState<JobDescriptionSummary[]>([]);
+  const [selectedJobId, setSelectedJobId] = useState<string>("");
   const [rawTranscript, setRawTranscript] = useState("");
   const [confirmedTranscript, setConfirmedTranscript] = useState("");
   const [inputMethod, setInputMethod] = useState<InputMethod>("speech");
@@ -135,9 +149,15 @@ export function InterviewPanel({ language }: { language: Language }) {
     setStatus("starting");
     setError("");
     try {
-      const created = await createInterview(language);
+      const created = await createInterview({
+        language,
+        interview_type: interviewType,
+        difficulty,
+        max_questions: maxQuestions,
+      });
       sessionId.current = created.id;
-      const result = await startInterview(created.id);
+      const result = await startInterview(created.id, selectedJobId || null);
+      setMaxQuestions(result.progress.max_questions);
       await playTurn(result.turn, result.progress.question_index);
     } catch (cause) {
       sessionId.current = null;
@@ -196,12 +216,19 @@ export function InterviewPanel({ language }: { language: Language }) {
   const consentPending = consent === null || consent.processing !== "granted";
 
   useEffect(() => {
-    setCapabilities(speechCapabilities(language));
+    const updateCapabilities = () => setCapabilities(speechCapabilities(language));
+    updateCapabilities();
+    return subscribeVoicesChanged(updateCapabilities);
   }, [language]);
 
   useEffect(() => {
     void getConsent()
-      .then(setConsent)
+      .then((loaded) => {
+        setConsent(loaded);
+        return listJobDescriptions()
+          .then(setJobs)
+          .catch(() => undefined);
+      })
       .catch((cause: unknown) => {
         setConsent(null);
         setError(
@@ -240,7 +267,7 @@ export function InterviewPanel({ language }: { language: Language }) {
               : "Reconnaissance vocale indisponible : répondez par écrit."}{" "}
           {capabilities &&
             (capabilities.voice
-              ? "Les questions seront lues ? voix haute."
+              ? "Les questions seront lues à voix haute."
               : "Aucune voix détectée : les questions seront affichées à l’écrit.")}
         </p>
         <p className="muted">
@@ -269,6 +296,75 @@ export function InterviewPanel({ language }: { language: Language }) {
             </div>
           </div>
         )}
+        <div className="grid-2">
+          <div>
+            <label className="transcript-label" htmlFor="interview-type">
+              Type d’entretien
+            </label>
+            <select
+              id="interview-type"
+              value={interviewType}
+              disabled={busy}
+              onChange={(event) => setInterviewType(event.target.value as InterviewType)}
+            >
+              <option value="technical">Technique</option>
+              <option value="hr">RH</option>
+              <option value="behavioral">Comportemental</option>
+            </select>
+          </div>
+          <div>
+            <label className="transcript-label" htmlFor="interview-difficulty">
+              Niveau
+            </label>
+            <select
+              id="interview-difficulty"
+              value={difficulty}
+              disabled={busy}
+              onChange={(event) => setDifficulty(event.target.value as Difficulty)}
+            >
+              <option value="beginner">Débutant</option>
+              <option value="intermediate">Intermédiaire</option>
+              <option value="advanced">Avancé</option>
+            </select>
+          </div>
+          <div>
+            <label className="transcript-label" htmlFor="max-questions">
+              Nombre de questions
+            </label>
+            <select
+              id="max-questions"
+              value={maxQuestions}
+              disabled={busy}
+              onChange={(event) => setMaxQuestions(Number(event.target.value))}
+            >
+              <option value={3}>3 questions</option>
+              <option value={5}>5 questions</option>
+              <option value={7}>7 questions</option>
+              <option value={10}>10 questions</option>
+            </select>
+          </div>
+          {jobs.length > 0 && (
+            <div>
+              <label className="transcript-label" htmlFor="job-select">
+                Offre d’emploi cible
+              </label>
+              <select
+                id="job-select"
+                value={selectedJobId}
+                disabled={busy}
+                onChange={(event) => setSelectedJobId(event.target.value)}
+              >
+                <option value="">Dernière offre enregistrée</option>
+                {jobs.map((job) => (
+                  <option key={job.id} value={job.id}>
+                    {job.title}
+                    {job.company ? ` — ${job.company}` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
         <div className="row">
           <button
             className="primary"
@@ -291,14 +387,14 @@ export function InterviewPanel({ language }: { language: Language }) {
           <div>
             <div className="row between">
               <span className="muted">
-                Question {Math.min(questionIndex, 3)} sur 3
+                Question {Math.min(questionIndex, maxQuestions)} sur {maxQuestions}
               </span>
               <span className={`status status-${status}`}>{STATUS_LABELS[status]}</span>
             </div>
             <div className="progress-track" aria-hidden="true">
               <div
                 className="progress-fill"
-                style={{ width: `${Math.min(questionIndex, 3) * (100 / 3)}%` }}
+                style={{ width: `${Math.min(questionIndex, maxQuestions) * (100 / maxQuestions)}%` }}
               />
             </div>
           </div>

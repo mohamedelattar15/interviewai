@@ -15,6 +15,10 @@ class CreateInterviewRequest(BaseModel):
     duration_limit_seconds: int = Field(default=1800, ge=60, le=3600)
 
 
+class StartInterviewRequest(BaseModel):
+    job_description_id: UUID | None = None
+
+
 class CreateInterviewResponse(BaseModel):
     id: UUID
     status: Literal["created"]

@@ -88,7 +88,7 @@ async def handle_unexpected_error(_: Request, exc: Exception) -> JSONResponse:
         content={
             "error": {
                 "code": "INTERNAL_ERROR",
-                "message": "Une erreur interne est survenue. R?essayez.",
+                "message": "Une erreur interne est survenue. Réessayez.",
                 "request_id": request_id.get(),
             }
         },
@@ -108,12 +108,12 @@ async def handle_http_error(_: Request, exc: HTTPException) -> JSONResponse:
         "LLM_BAD_OUTPUT": "L'intervieweur n'a pas produit une réponse valide. Réessayez.",
         "INVALID_CV_FILE": "Le fichier CV est refusé : PDF de moins de 5 Mo attendu.",
         "CV_TEXT_UNAVAILABLE": "Aucun texte lisible dans ce CV. Saisissez vos informations manuellement.",
-        "DAILY_SESSION_LIMIT": "Limite quotidienne d'entretiens atteinte. R?essayez demain.",
-        "SESSION_ANSWER_LIMIT": "Cette session a atteint son nombre maximal de r?ponses.",
-        "CONSENT_REQUIRED": "Acceptez l'avis de confidentialit? avant de commencer.",
-        "ADMIN_ONLY": "Acc?s r?serv? aux administrateurs.",
-        "INTERVIEW_START_TIMEOUT": "La pr?paration de l'entretien a d?pass? le d?lai. R?essayez.",
-        "REPORT_NOT_READY": "Le rapport n'est pas encore disponible. Terminez l'entretien puis r?essayez.",
+        "DAILY_SESSION_LIMIT": "Limite quotidienne d'entretiens atteinte. Réessayez demain.",
+        "SESSION_ANSWER_LIMIT": "Cette session a atteint son nombre maximal de réponses.",
+        "CONSENT_REQUIRED": "Acceptez l'avis de confidentialité avant de commencer.",
+        "ADMIN_ONLY": "Accès réservé aux administrateurs.",
+        "INTERVIEW_START_TIMEOUT": "La préparation de l'entretien a dépassé le délai. Réessayez.",
+        "REPORT_NOT_READY": "Le rapport n'est pas encore disponible. Terminez l'entretien puis réessayez.",
         "RESOURCE_NOT_FOUND": "La ressource demandée est introuvable.",
     }.get(code, code.replace("_", " ").capitalize())
     return JSONResponse(

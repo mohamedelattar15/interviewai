@@ -113,7 +113,29 @@ export default function ProfilePage() {
       const created = await uploadCv(file);
       setCv(created);
       setFile(null);
-      setMessage("CV enregistré. Lancez l’analyse pour préremplir votre profil.");
+      setAnalyzing(true);
+      try {
+        const extracted = await analyzeCv(created.id);
+        setExtraction(extracted);
+        const saved = await confirmCvExtraction(created.id);
+        setProfile(saved);
+        setHeadline(saved.headline ?? "");
+        setSkills(saved.skills.join(", "));
+        const first = saved.experience[0];
+        setRole(first?.role ?? "");
+        setOrganization(first?.organization ?? "");
+        setSummary(first?.summary ?? "");
+        setExtraction({ ...extracted, review_status: "confirmed" });
+        setMessage("CV analysé et profil mis à jour automatiquement.");
+      } catch (analysisError) {
+        setError(
+          analysisError instanceof Error
+            ? `${analysisError.message} Vous pouvez compléter le profil manuellement ci-dessous.`
+            : "Analyse du CV impossible. Complétez le profil manuellement.",
+        );
+      } finally {
+        setAnalyzing(false);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Envoi impossible.");
     } finally {

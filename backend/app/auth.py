@@ -1,12 +1,14 @@
 from collections.abc import AsyncGenerator
 from uuid import UUID
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 from fastapi_users import BaseUserManager, FastAPIUsers, InvalidPasswordException, UUIDIDMixin
 from fastapi_users.authentication import AuthenticationBackend, CookieTransport
 from fastapi_users.authentication.strategy.db import AccessTokenDatabase, DatabaseStrategy
 from fastapi_users_db_sqlalchemy import SQLAlchemyUserDatabase
 from fastapi_users_db_sqlalchemy.access_token import SQLAlchemyAccessTokenDatabase
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -63,4 +65,40 @@ auth_backend = AuthenticationBackend(
 )
 
 fastapi_users = FastAPIUsers[User, UUID](get_user_manager, [auth_backend])
-current_active_user = fastapi_users.current_user(active=True)
+_optional_active_user = fastapi_users.current_user(active=True, optional=True)
+
+
+async def get_or_create_local_user(db: AsyncSession) -> User:
+    email = "local@interviewai.local"
+    local_user = await db.scalar(select(User).where(User.email == email))
+    if local_user is not None:
+        return local_user
+    local_user = User(
+        email=email,
+        hashed_password="local-no-auth-unused",
+        is_active=True,
+        is_verified=True,
+        is_superuser=True,
+    )
+    db.add(local_user)
+    try:
+        await db.commit()
+        await db.refresh(local_user)
+    except IntegrityError:
+        await db.rollback()
+        local_user = await db.scalar(select(User).where(User.email == email))
+    if local_user is None:
+        raise HTTPException(status_code=500, detail="LOCAL_USER_UNAVAILABLE")
+    return local_user
+
+
+async def current_active_user(
+    user: User | None = Depends(_optional_active_user),
+    db: AsyncSession = Depends(get_async_session),
+) -> User:
+    current_settings = get_settings()
+    if current_settings.local_no_auth and current_settings.app_env == "development":
+        return await get_or_create_local_user(db)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    return user

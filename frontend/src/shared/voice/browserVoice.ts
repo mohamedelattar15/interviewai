@@ -1,4 +1,4 @@
-﻿import type { Language } from "@/shared/api/interviews";
+import type { Language } from "@/shared/api/interviews";
 
 interface SpeechAlternativeLike {
   transcript: string;
@@ -75,6 +75,14 @@ export function hasVoice(language: Language): boolean {
   return window.speechSynthesis.getVoices().some((voice) => voice.lang.toLowerCase().startsWith(prefix));
 }
 
+export function subscribeVoicesChanged(onChange: () => void): () => void {
+  if (!speechOutputAvailable() || typeof window.speechSynthesis.addEventListener !== "function") {
+    return () => undefined;
+  }
+  window.speechSynthesis.addEventListener("voiceschanged", onChange);
+  return () => window.speechSynthesis.removeEventListener("voiceschanged", onChange);
+}
+
 export function speak(text: string, language: Language): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!speechOutputAvailable()) return reject(new Error("Synthèse vocale indisponible."));
@@ -103,6 +111,7 @@ export function createSpeechInput(
   recognition.interimResults = true;
   let shouldListen = false;
   let running = false;
+  let restartPending = false;
   let finalText = initialText;
   let networkFailures = 0;
 
@@ -136,6 +145,11 @@ export function createSpeechInput(
   };
   recognition.onend = () => {
     running = false;
+    if (restartPending) {
+      restartPending = false;
+      launch();
+      return;
+    }
     if (shouldListen) window.setTimeout(() => {
       if (!shouldListen) return;
       try {
@@ -163,10 +177,15 @@ export function createSpeechInput(
     },
     stop() {
       shouldListen = false;
+      restartPending = false;
       if (running) recognition.stop();
     },
     restart() {
-      if (running) return;
+      if (running) {
+        restartPending = true;
+        recognition.stop();
+        return;
+      }
       launch();
     },
   };

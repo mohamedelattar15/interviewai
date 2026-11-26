@@ -1,7 +1,7 @@
 import logging
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import current_active_user
@@ -15,6 +15,7 @@ from app.schemas.interview import (
     InterviewDetail,
     InterviewSummary,
     ReportResponse,
+    StartInterviewRequest,
     TurnResponse,
 )
 from app.services.deletion import delete_interview
@@ -64,12 +65,14 @@ async def create(
 async def start(
     interview_id: UUID,
     request: Request,
+    payload: StartInterviewRequest | None = Body(default=None),
     db: AsyncSession = Depends(get_fresh_async_session),
     user: User = Depends(current_active_user),
 ) -> TurnResponse:
     logging.getLogger("interviewai.interviews").info("interview_start interview_id=%s", interview_id)
+    job_id = payload.job_description_id if payload else None
     try:
-        return await start_interview(db, request.app.state.graph, interview_id, user.id)
+        return await start_interview(db, request.app.state.graph, interview_id, user.id, job_id)
     finally:
         logging.getLogger("interviewai.interviews").info("interview_start_done interview_id=%s", interview_id)
 

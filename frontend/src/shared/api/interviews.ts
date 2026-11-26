@@ -1,6 +1,8 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001/api/v1";
 
 export type Language = "en" | "fr";
+export type InterviewType = "technical" | "hr" | "behavioral";
+export type Difficulty = "beginner" | "intermediate" | "advanced";
 export type InputMethod = "speech" | "typed";
 
 export interface InterviewTurn {
@@ -47,15 +49,36 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-export async function createInterview(language: Language): Promise<{ id: string }> {
+export async function createInterview(
+  options:
+    | Language
+    | {
+        language: Language;
+        interview_type?: InterviewType;
+        difficulty?: Difficulty;
+        max_questions?: number;
+      },
+): Promise<{ id: string }> {
+  const payload =
+    typeof options === "string"
+      ? { language: options, interview_type: "technical", difficulty: "intermediate", max_questions: 3 }
+      : {
+          language: options.language,
+          interview_type: options.interview_type ?? "technical",
+          difficulty: options.difficulty ?? "intermediate",
+          max_questions: options.max_questions ?? 3,
+        };
   return request("/interviews", {
     method: "POST",
-    body: JSON.stringify({ language, interview_type: "technical", difficulty: "intermediate", max_questions: 3 }),
+    body: JSON.stringify(payload),
   });
 }
 
-export function startInterview(id: string): Promise<TurnResponse> {
-  return request(`/interviews/${id}/start`, { method: "POST" });
+export function startInterview(id: string, jobDescriptionId?: string | null): Promise<TurnResponse> {
+  return request(`/interviews/${id}/start`, {
+    method: "POST",
+    body: jobDescriptionId ? JSON.stringify({ job_description_id: jobDescriptionId }) : undefined,
+  });
 }
 
 export interface InterviewSummary {
