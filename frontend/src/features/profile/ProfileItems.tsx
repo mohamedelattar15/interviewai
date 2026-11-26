@@ -339,7 +339,7 @@ export function SkillChips({
                 aria-label={`Retirer ${skill}`}
                 onClick={() => onChange(skills.filter((item) => item !== skill))}
               >
-                \u00d7
+                ×
               </button>
             </span>
           ))}
