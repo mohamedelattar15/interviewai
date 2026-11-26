@@ -212,21 +212,31 @@ async def confirm_extraction(db: AsyncSession, cv_id: UUID, user: User) -> Profi
     if extraction is None:
         raise HTTPException(status_code=404, detail="RESOURCE_NOT_FOUND")
     extracted = CvExtractionResult.model_validate(extraction.extracted_profile_json)
+    combined_experience = [
+        ExperienceEntry(
+            role=entry.role or "Expérience",
+            organization=entry.organization or None,
+            period=entry.years or None,
+            summary="; ".join(entry.highlights)[:2000] or None,
+        )
+        for entry in extracted.experience
+    ] + [
+        ExperienceEntry(
+            role=f"Projet : {project.name}" if project.name else "Projet académique",
+            organization="Projet académique / personnel",
+            period=None,
+            summary=project.summary[:2000] if project.summary else None,
+        )
+        for project in extracted.projects
+        if project.name or project.summary
+    ]
     profile = await save_profile(
         db,
         user,
         ProfileUpdate(
             headline=extracted.headline or None,
             skills=extracted.skills,
-            experience=[
-                ExperienceEntry(
-                    role=entry.role or "Expérience",
-                    organization=entry.organization or None,
-                    period=entry.years or None,
-                    summary="; ".join(entry.highlights)[:2000] or None,
-                )
-                for entry in extracted.experience
-            ],
+            experience=combined_experience[:20],
             education=[
                 EducationEntry(
                     degree=entry.degree or entry.field or "Formation",

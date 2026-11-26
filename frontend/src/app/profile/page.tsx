@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import {
@@ -28,9 +29,8 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [headline, setHeadline] = useState("");
   const [skills, setSkills] = useState("");
-  const [role, setRole] = useState("");
-  const [organization, setOrganization] = useState("");
-  const [summary, setSummary] = useState("");
+  const [experiences, setExperiences] = useState<Profile["experience"]>([]);
+  const [educations, setEducations] = useState<Profile["education"]>([]);
   const [jobs, setJobs] = useState<JobDescriptionSummary[]>([]);
   const [title, setTitle] = useState("");
   const [company, setCompany] = useState("");
@@ -49,10 +49,8 @@ export default function ProfilePage() {
         setProfile(loaded);
         setHeadline(loaded.headline ?? "");
         setSkills(loaded.skills.join(", "));
-        const first = loaded.experience[0];
-        setRole(first?.role ?? "");
-        setOrganization(first?.organization ?? "");
-        setSummary(first?.summary ?? "");
+        setExperiences(loaded.experience);
+        setEducations(loaded.education);
         setJobs(jobList);
       })
       .catch((cause: unknown) =>
@@ -68,12 +66,25 @@ export default function ProfilePage() {
       const saved = await saveProfile({
         headline: headline.trim() || null,
         skills: skills.split(",").map((item) => item.trim()).filter(Boolean),
-        experience: role.trim()
-          ? [{ role: role.trim(), organization: organization.trim() || null, summary: summary.trim() || null }]
-          : [],
-        education: profile?.education ?? [],
+        experience: experiences
+          .filter((item) => item.role.trim())
+          .map((item) => ({
+            role: item.role.trim(),
+            organization: item.organization?.trim() || null,
+            period: item.period?.trim() || null,
+            summary: item.summary?.trim() || null,
+          })),
+        education: educations
+          .filter((item) => item.degree.trim())
+          .map((item) => ({
+            degree: item.degree.trim(),
+            institution: item.institution?.trim() || null,
+            period: item.period?.trim() || null,
+          })),
       });
       setProfile(saved);
+      setExperiences(saved.experience);
+      setEducations(saved.education);
       setMessage("Profil enregistré.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Enregistrement impossible.");
@@ -121,10 +132,8 @@ export default function ProfilePage() {
         setProfile(saved);
         setHeadline(saved.headline ?? "");
         setSkills(saved.skills.join(", "));
-        const first = saved.experience[0];
-        setRole(first?.role ?? "");
-        setOrganization(first?.organization ?? "");
-        setSummary(first?.summary ?? "");
+        setExperiences(saved.experience);
+        setEducations(saved.education);
         setExtraction({ ...extracted, review_status: "confirmed" });
         setMessage("CV analysé et profil mis à jour automatiquement.");
       } catch (analysisError) {
@@ -165,6 +174,8 @@ export default function ProfilePage() {
       setProfile(saved);
       setHeadline(saved.headline ?? "");
       setSkills(saved.skills.join(", "));
+      setExperiences(saved.experience);
+      setEducations(saved.education);
       setExtraction({ ...extraction!, review_status: "confirmed" });
       setMessage("Profil prérempli depuis le CV. Vérifiez et corrigez les champs.");
     } catch (cause) {
@@ -188,11 +199,18 @@ export default function ProfilePage() {
   return (
     <div className="container">
       <section className="card">
-        <p className="eyebrow">Contexte candidat</p>
-        <h1>Profil et poste visé</h1>
-        <p className="intro">
-          Ces informations servent à préparer les questions. Rien n’est envoyé à DeepSeek avant votre accord.
-        </p>
+        <div className="interview-head">
+          <div>
+            <p className="eyebrow">Préparation</p>
+            <h1>Mon CV &amp; l’offre visée</h1>
+            <p className="intro">
+              1. Importez votre CV (l’IA remplit votre profil) · 2. Collez l’offre d’emploi · 3. Lancez l’entretien.
+            </p>
+          </div>
+          <Link className="button primary" href="/">
+            Passer à l’entretien →
+          </Link>
+        </div>
         {error && (
           <p className="notice" role="alert" style={{ marginTop: 16 }}>
             {error}
@@ -205,125 +223,269 @@ export default function ProfilePage() {
         )}
       </section>
 
-      <section className="card">
-        <h2>Mon profil</h2>
-        <form className="form" onSubmit={submitProfile}>
-          <label htmlFor="headline">Titre professionnel</label>
-          <input id="headline" maxLength={180} value={headline} onChange={(event) => setHeadline(event.target.value)} />
-          <label htmlFor="skills">Compétences</label>
-          <p className="hint">Séparées par des virgules.</p>
-          <input id="skills" value={skills} onChange={(event) => setSkills(event.target.value)} />
-          <label htmlFor="role">Expérience principale — intitulé</label>
-          <input id="role" maxLength={180} value={role} onChange={(event) => setRole(event.target.value)} />
-          <label htmlFor="organization">Organisation</label>
-          <input
-            id="organization"
-            maxLength={180}
-            value={organization}
-            onChange={(event) => setOrganization(event.target.value)}
-          />
-          <label htmlFor="summary">Résumé de l’expérience</label>
-          <textarea id="summary" rows={4} maxLength={2000} value={summary} onChange={(event) => setSummary(event.target.value)} />
-          <button className="primary" disabled={!profile}>
-            Enregistrer le profil
-          </button>
-        </form>
-      </section>
-
-      <section className="card">
-        <h2>CV</h2>
-        <p className="intro">PDF uniquement, 5 Mo maximum, stocké dans un dossier privé du serveur.</p>
-        <form className="form" onSubmit={submitCv} style={{ marginTop: 14 }}>
-          <label htmlFor="cv">Fichier PDF</label>
-          <input
-            id="cv"
-            type="file"
-            accept="application/pdf,.pdf"
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          />
-          <button className="primary" disabled={!file || uploading}>
-            {uploading ? "Envoi…" : "Envoyer le CV"}
-          </button>
-        </form>
-        {cv && (
-          <div className="stack" style={{ marginTop: 16 }}>
-            <p className="success-note">
-              {cv.file_name} — {Math.round(cv.size_bytes / 1024)} Ko · {CV_STATUS[cv.status]}{" "}
-              <button type="button" onClick={() => void removeCv()}>
-                Supprimer
+      <div className="split-2">
+        <div className="stack">
+          <section className="card">
+            <p className="eyebrow">Votre dossier</p>
+            <h2>Importer mon CV (PDF)</h2>
+            <p className="intro">5 Mo max. L’IA extrait automatiquement votre parcours.</p>
+            <form className="form" onSubmit={submitCv} style={{ marginTop: 14 }}>
+              <label htmlFor="cv">Fichier PDF</label>
+              <input
+                id="cv"
+                type="file"
+                accept="application/pdf,.pdf"
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              />
+              <button className="primary" disabled={!file || uploading || analyzing}>
+                {uploading || analyzing ? "Analyse en cours…" : "Envoyer et analyser le CV"}
               </button>
-            </p>
-            {!extraction && (
-              <div className="row">
-                <button type="button" disabled={analyzing} onClick={() => void runAnalysis()}>
-                  {analyzing ? "Analyse par l’IA…" : "Extraire les informations avec l’IA"}
-                </button>
+            </form>
+            {cv && (
+              <div className="stack" style={{ marginTop: 16 }}>
+                <p className="success-note">
+                  {cv.file_name} ({Math.round(cv.size_bytes / 1024)} Ko) · {CV_STATUS[cv.status]}{" "}
+                  <button type="button" onClick={() => void removeCv()}>
+                    Supprimer
+                  </button>
+                </p>
+                {!extraction && (
+                  <div className="row">
+                    <button type="button" disabled={analyzing} onClick={() => void runAnalysis()}>
+                      {analyzing ? "Analyse par l’IA…" : "Extraire les informations avec l’IA"}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
-          </div>
-        )}
-        {extraction && (
-          <div className="stack" style={{ marginTop: 16 }}>
-            <h3>
-              Informations extraites <span className="badge">non vérifiées</span>
-            </h3>
-            <p className="intro">{extraction.extracted.headline || "Titre non détecté"}</p>
-            <p className="intro">
-              Compétences : {extraction.extracted.skills.join(", ") || "aucune détectée"}
-            </p>
-            <ul className="list">
-              {extraction.extracted.experience.map((item, index) => (
-                <li key={`exp-${index}`}>
-                  {item.role} {item.organization ? `— ${item.organization}` : ""} {item.years}
-                </li>
-              ))}
-              {extraction.extracted.education.map((item, index) => (
-                <li key={`edu-${index}`}>
-                  {item.degree} {item.institution ? `— ${item.institution}` : ""} {item.years}
-                </li>
-              ))}
-            </ul>
-            {extraction.review_status === "unverified" && (
-              <div className="row">
-                <button className="primary" type="button" onClick={() => void applyExtraction()}>
-                  Utiliser ces informations
-                </button>
+            {extraction && (
+              <div className="stack" style={{ marginTop: 16 }}>
+                <h3>
+                  Résumé extrait{" "}
+                  <span className="badge">
+                    {extraction.review_status === "confirmed" ? "appliqué" : "non vérifié"}
+                  </span>
+                </h3>
+                <p className="intro">{extraction.extracted.headline || "Titre non détecté"}</p>
+                <p className="muted">
+                  Compétences : {extraction.extracted.skills.slice(0, 10).join(", ") || "aucune détectée"}
+                </p>
+                {extraction.review_status === "unverified" && (
+                  <div className="row">
+                    <button className="primary" type="button" onClick={() => void applyExtraction()}>
+                      Appliquer au profil
+                    </button>
+                  </div>
+                )}
               </div>
             )}
-          </div>
-        )}
-      </section>
+          </section>
 
-      <section className="card">
-        <h2>Description de poste</h2>
-        <form className="form" onSubmit={submitJob}>
-          <label htmlFor="title">Intitulé du poste</label>
-          <input id="title" required maxLength={180} value={title} onChange={(event) => setTitle(event.target.value)} />
-          <label htmlFor="company">Entreprise (facultatif)</label>
-          <input id="company" maxLength={180} value={company} onChange={(event) => setCompany(event.target.value)} />
-          <label htmlFor="description">Description</label>
-          <textarea
-            id="description"
-            required
-            rows={7}
-            minLength={20}
-            maxLength={20000}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-          <button className="primary">Ajouter la description</button>
-        </form>
-        {jobs.length > 0 && (
-          <ul className="list" style={{ marginTop: 16 }}>
-            {jobs.map((job) => (
-              <li key={job.id}>
-                <strong>{job.title}</strong>
-                {job.company ? ` — ${job.company}` : ""}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+          <section className="card">
+            <p className="eyebrow">Profil candidat</p>
+            <h2>Mon profil</h2>
+            <p className="intro">Prérempli par l’IA depuis votre CV. Modifiable à tout moment.</p>
+            <form className="form" onSubmit={submitProfile} style={{ marginTop: 14 }}>
+              <label htmlFor="headline">Titre professionnel / Statut (ex. Étudiant Master, Développeur)</label>
+              <input
+                id="headline"
+                maxLength={180}
+                value={headline}
+                onChange={(event) => setHeadline(event.target.value)}
+              />
+              <label htmlFor="skills">Compétences (séparées par des virgules)</label>
+              <input id="skills" value={skills} onChange={(event) => setSkills(event.target.value)} />
+
+              <div className="row between" style={{ marginTop: 10 }}>
+                <h3 style={{ margin: 0 }}>Expériences &amp; Projets académiques</h3>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExperiences([...experiences, { role: "", organization: "", period: "", summary: "" }])
+                  }
+                >
+                  + Ajouter
+                </button>
+              </div>
+              {experiences.length === 0 && (
+                <p className="muted">Aucune expérience ou projet ajouté pour le moment.</p>
+              )}
+              {experiences.map((item, index) => (
+                <div className="consent-box" key={`exp-edit-${index}`}>
+                  <div className="row between">
+                    <strong>Expérience / Projet #{index + 1}</strong>
+                    <button
+                      type="button"
+                      onClick={() => setExperiences(experiences.filter((_, i) => i !== index))}
+                    >
+                      Supprimer
+                    </button>
+                  </div>
+                  <input
+                    placeholder="Poste ou nom du projet (ex. Stage Dev, Projet PFE...)"
+                    maxLength={180}
+                    value={item.role}
+                    onChange={(event) =>
+                      setExperiences(
+                        experiences.map((exp, i) => (i === index ? { ...exp, role: event.target.value } : exp)),
+                      )
+                    }
+                  />
+                  <div className="grid-2">
+                    <input
+                      placeholder="Entreprise / École / Projet académique"
+                      maxLength={180}
+                      value={item.organization ?? ""}
+                      onChange={(event) =>
+                        setExperiences(
+                          experiences.map((exp, i) =>
+                            i === index ? { ...exp, organization: event.target.value } : exp,
+                          ),
+                        )
+                      }
+                    />
+                    <input
+                      placeholder="Période (ex. 2024 - 2025)"
+                      maxLength={80}
+                      value={item.period ?? ""}
+                      onChange={(event) =>
+                        setExperiences(
+                          experiences.map((exp, i) =>
+                            i === index ? { ...exp, period: event.target.value } : exp,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    placeholder="Résumé des réalisations ou technologies utilisées..."
+                    maxLength={2000}
+                    value={item.summary ?? ""}
+                    onChange={(event) =>
+                      setExperiences(
+                        experiences.map((exp, i) => (i === index ? { ...exp, summary: event.target.value } : exp)),
+                      )
+                    }
+                  />
+                </div>
+              ))}
+
+              <div className="row between" style={{ marginTop: 10 }}>
+                <h3 style={{ margin: 0 }}>Formations / Diplômes</h3>
+                <button
+                  type="button"
+                  onClick={() => setEducations([...educations, { degree: "", institution: "", period: "" }])}
+                >
+                  + Ajouter
+                </button>
+              </div>
+              {educations.map((edu, index) => (
+                <div className="consent-box" key={`edu-edit-${index}`}>
+                  <div className="row between">
+                    <strong>Formation #{index + 1}</strong>
+                    <button
+                      type="button"
+                      onClick={() => setEducations(educations.filter((_, i) => i !== index))}
+                    >
+                      Supprimer
+                    </button>
+                  </div>
+                  <input
+                    placeholder="Diplôme / Filière (ex. Master Génie Logiciel)"
+                    maxLength={180}
+                    value={edu.degree}
+                    onChange={(event) =>
+                      setEducations(
+                        educations.map((item, i) => (i === index ? { ...item, degree: event.target.value } : item)),
+                      )
+                    }
+                  />
+                  <div className="grid-2">
+                    <input
+                      placeholder="École / Université"
+                      maxLength={180}
+                      value={edu.institution ?? ""}
+                      onChange={(event) =>
+                        setEducations(
+                          educations.map((item, i) =>
+                            i === index ? { ...item, institution: event.target.value } : item,
+                          ),
+                        )
+                      }
+                    />
+                    <input
+                      placeholder="Années (ex. 2023 - 2025)"
+                      maxLength={80}
+                      value={edu.period ?? ""}
+                      onChange={(event) =>
+                        setEducations(
+                          educations.map((item, i) => (i === index ? { ...item, period: event.target.value } : item)),
+                        )
+                      }
+                    />
+                  </div>
+                </div>
+              ))}
+
+              <button className="primary" disabled={!profile}>
+                Enregistrer le profil
+              </button>
+            </form>
+          </section>
+        </div>
+
+        <div className="stack">
+          <section className="card">
+            <p className="eyebrow">Poste visé</p>
+            <h2>Coller l’offre d’emploi</h2>
+            <p className="intro">L’IA utilisera cette annonce pour cibler ses questions.</p>
+            <form className="form" onSubmit={submitJob} style={{ marginTop: 14 }}>
+              <label htmlFor="title">Intitulé du poste</label>
+              <input
+                id="title"
+                required
+                maxLength={180}
+                placeholder="Ex. Développeur Full-Stack"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+              <label htmlFor="company">Entreprise (facultatif)</label>
+              <input
+                id="company"
+                maxLength={180}
+                value={company}
+                onChange={(event) => setCompany(event.target.value)}
+              />
+              <label htmlFor="description">Texte de l’offre</label>
+              <textarea
+                id="description"
+                required
+                rows={10}
+                minLength={20}
+                maxLength={20000}
+                placeholder="Collez ici les missions et compétences demandées…"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+              />
+              <button className="primary">Enregistrer l’offre</button>
+            </form>
+            {jobs.length > 0 && (
+              <div className="stack" style={{ marginTop: 20 }}>
+                <h3>Offres enregistrées</h3>
+                <ul className="list">
+                  {jobs.map((job) => (
+                    <li key={job.id}>
+                      <strong>{job.title}</strong>
+                      {job.company ? ` — ${job.company}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
     </div>
   );
 }

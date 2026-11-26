@@ -84,14 +84,14 @@ async def profile_snapshot(db: AsyncSession, user_id: UUID) -> str:
     parts = [profile.headline or ""]
     if profile.skills_json:
         parts.append("Skills: " + ", ".join(profile.skills_json[:20]))
-    for entry in profile.experience_json[:5]:
+    for entry in profile.experience_json[:8]:
         parts.append(
             f"{entry.get('role', '')} at {entry.get('organization') or 'n/a'} "
-            f"({entry.get('period') or 'n/a'}): {(entry.get('summary') or '')[:200]}"
+            f"({entry.get('period') or 'n/a'}): {(entry.get('summary') or '')[:220]}"
         )
-    for entry in profile.education_json[:3]:
+    for entry in profile.education_json[:4]:
         parts.append(f"{entry.get('degree', '')} at {entry.get('institution') or 'n/a'}")
-    return "\n".join(part for part in parts if part)[:1500]
+    return "\n".join(part for part in parts if part)[:2500]
 
 
 async def job_snapshot(db: AsyncSession, user_id: UUID, job_id: UUID | None = None) -> str:
