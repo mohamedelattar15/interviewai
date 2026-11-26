@@ -82,6 +82,7 @@ class JobDescriptionResponse(BaseModel):
     title: str
     company: str | None
     description_text: str
+    is_active: bool
     created_at: datetime
 
 
@@ -89,6 +90,8 @@ class JobDescriptionSummary(BaseModel):
     id: UUID
     title: str
     company: str | None
+    description_text: str
+    is_active: bool
     created_at: datetime
 
 

@@ -107,10 +107,14 @@ async def job_snapshot(db: AsyncSession, user_id: UUID, job_id: UUID | None = No
         )
     else:
         job = await db.scalar(
-            select(JobDescription)
-            .where(JobDescription.user_id == user_id)
-            .order_by(JobDescription.created_at.desc())
+            select(JobDescription).where(JobDescription.user_id == user_id, JobDescription.is_active).limit(1)
         )
+        if job is None:
+            job = await db.scalar(
+                select(JobDescription)
+                .where(JobDescription.user_id == user_id)
+                .order_by(JobDescription.created_at.desc())
+            )
     if job is None:
         return ""
     return f"{job.title} ({job.company or 'n/a'}): {job.description_text}"[:1500]

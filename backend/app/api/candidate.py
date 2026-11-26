@@ -19,16 +19,19 @@ from app.schemas.candidate import (
     ProfileUpdate,
 )
 from app.services.candidate import (
+    activate_job_description,
     analyze_cv,
     confirm_extraction,
     create_job_description,
     cv_response,
     delete_cv,
+    delete_job_description,
     get_profile,
     list_job_descriptions,
     owned_cv,
     owned_job_description,
     save_profile,
+    update_job_description,
     upload_cv,
 )
 from app.services.consent import latest_decision, notice_text, notice_version, record_decision
@@ -171,3 +174,32 @@ async def save_consent(
 ) -> ConsentStatus:
     await record_decision(db, user, payload.purpose, payload.decision)
     return await read_consent(db, user)
+
+
+@router.put("/job-descriptions/{job_id}", response_model=JobDescriptionResponse)
+async def update_job(
+    job_id: UUID,
+    payload: JobDescriptionCreate,
+    db: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+) -> JobDescriptionResponse:
+    return await update_job_description(db, job_id, user, payload)
+
+
+@router.post("/job-descriptions/{job_id}/activate", response_model=JobDescriptionResponse)
+async def activate_job(
+    job_id: UUID,
+    db: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+) -> JobDescriptionResponse:
+    return await activate_job_description(db, job_id, user)
+
+
+@router.delete("/job-descriptions/{job_id}", status_code=204)
+async def remove_job(
+    job_id: UUID,
+    db: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+) -> Response:
+    await delete_job_description(db, job_id, user)
+    return Response(status_code=204)

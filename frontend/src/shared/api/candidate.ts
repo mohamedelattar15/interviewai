@@ -53,10 +53,11 @@ export interface JobDescription {
   title: string;
   company: string | null;
   description_text: string;
+  is_active: boolean;
   created_at: string;
 }
 
-export type JobDescriptionSummary = Omit<JobDescription, "description_text">;
+export type JobDescriptionSummary = JobDescription;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
@@ -164,4 +165,24 @@ export function saveConsent(
   decision: "granted" | "declined",
 ): Promise<ConsentStatus> {
   return request("/consent", { method: "POST", body: JSON.stringify({ purpose, decision }) });
+}
+
+export function updateJobDescription(
+  id: string,
+  input: { title: string; company: string | null; description_text: string },
+): Promise<JobDescription> {
+  return request(`/job-descriptions/${id}`, { method: "PUT", body: JSON.stringify(input) });
+}
+
+export function activateJobDescription(id: string): Promise<JobDescription> {
+  return request(`/job-descriptions/${id}/activate`, { method: "POST" });
+}
+
+export async function deleteJobDescription(id: string): Promise<void> {
+  const response = await fetch(`${API_URL}/job-descriptions/${id}`, {
+    method: "DELETE",
+    credentials: "include",
+    headers: { Origin: window.location.origin },
+  });
+  if (!response.ok) throw new Error("Suppression impossible.");
 }

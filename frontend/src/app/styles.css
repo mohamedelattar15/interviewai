@@ -167,7 +167,8 @@ textarea { resize: vertical; line-height: 1.55; }
 .card > .card-grid { margin-top: 12px; }
 .field-row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
 .field-row > div { min-width: 0; }
-.field-row label { display: block; margin-bottom: 4px; }
+.field-row > div > label { display: block; margin-bottom: 4px; }
+.field-row input { width: 100%; }
 .file-drop {
   display: grid; gap: 4px; padding: 18px; border: 1px dashed #c7d8d0; border-radius: 12px;
   background: #fbfdfc; cursor: pointer; text-align: center;
@@ -224,3 +225,22 @@ textarea { resize: vertical; line-height: 1.55; }
 }
 .headline-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .headline-actions .icon-button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+
+/* Job offer cards */
+.job-card {
+  display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line);
+  border-radius: 14px; background: #fbfdfc;
+}
+.job-card.active { border-color: var(--green); background: #fff; box-shadow: 0 8px 24px #14201d0d; }
+.job-card-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px; }
+.job-preview {
+  margin: 0; max-height: 220px; overflow: auto; padding: 12px; border-radius: 10px;
+  background: #fff; border: 1px solid var(--line); white-space: pre-wrap;
+  font-size: 13px; line-height: 1.55; color: var(--muted);
+}
+.job-card .form { gap: 8px; }
+.job-card .row { gap: 8px; }
+.job-card .item-title, .job-card .item-meta { margin: 0; }
+.job-card > .row { flex-wrap: wrap; }
+.job-card .icon-button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+.job-card .badge { align-self: center; }

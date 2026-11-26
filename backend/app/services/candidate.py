@@ -2,7 +2,7 @@ import logging
 from uuid import UUID
 
 from fastapi import HTTPException, UploadFile
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import CandidateProfile, CvDocument, CvExtraction, JobDescription, User
@@ -80,6 +80,7 @@ def job_response(job: JobDescription) -> JobDescriptionResponse:
         title=job.title,
         company=job.company,
         description_text=job.description_text,
+        is_active=job.is_active,
         created_at=job.created_at,
     )
 
@@ -87,7 +88,10 @@ def job_response(job: JobDescription) -> JobDescriptionResponse:
 async def create_job_description(
     db: AsyncSession, user: User, payload: JobDescriptionCreate
 ) -> JobDescriptionResponse:
-    job = JobDescription(user_id=user.id, **payload.model_dump())
+    has_active = await db.scalar(
+        select(JobDescription.id).where(JobDescription.user_id == user.id, JobDescription.is_active)
+    )
+    job = JobDescription(user_id=user.id, is_active=has_active is None, **payload.model_dump())
     db.add(job)
     await db.commit()
     await db.refresh(job)
@@ -101,7 +105,14 @@ async def list_job_descriptions(db: AsyncSession, user: User) -> list[JobDescrip
         .order_by(JobDescription.created_at.desc())
     )
     return [
-        JobDescriptionSummary(id=job.id, title=job.title, company=job.company, created_at=job.created_at)
+        JobDescriptionSummary(
+            id=job.id,
+            title=job.title,
+            company=job.company,
+            description_text=job.description_text,
+            is_active=job.is_active,
+            created_at=job.created_at,
+        )
         for job in rows
     ]
 
@@ -264,3 +275,53 @@ async def confirm_extraction(db: AsyncSession, cv_id: UUID, user: User) -> Profi
         len(extracted.education),
     )
     return profile
+
+
+async def update_job_description(
+    db: AsyncSession, job_id: UUID, user: User, payload: JobDescriptionCreate
+) -> JobDescriptionResponse:
+    job = await db.scalar(
+        select(JobDescription).where(JobDescription.id == job_id, JobDescription.user_id == user.id)
+    )
+    if job is None:
+        raise HTTPException(status_code=404, detail="RESOURCE_NOT_FOUND")
+    job.title = payload.title
+    job.company = payload.company
+    job.description_text = payload.description_text
+    await db.commit()
+    await db.refresh(job)
+    return job_response(job)
+
+
+async def activate_job_description(db: AsyncSession, job_id: UUID, user: User) -> JobDescriptionResponse:
+    job = await db.scalar(
+        select(JobDescription).where(JobDescription.id == job_id, JobDescription.user_id == user.id)
+    )
+    if job is None:
+        raise HTTPException(status_code=404, detail="RESOURCE_NOT_FOUND")
+    await db.execute(update(JobDescription).where(JobDescription.user_id == user.id).values(is_active=False))
+    job.is_active = True
+    await db.commit()
+    await db.refresh(job)
+    return job_response(job)
+
+
+async def delete_job_description(db: AsyncSession, job_id: UUID, user: User) -> None:
+    job = await db.scalar(
+        select(JobDescription).where(JobDescription.id == job_id, JobDescription.user_id == user.id)
+    )
+    if job is None:
+        return
+    was_active = job.is_active
+    await db.delete(job)
+    await db.commit()
+    if was_active:
+        newest = await db.scalar(
+            select(JobDescription)
+            .where(JobDescription.user_id == user.id)
+            .order_by(JobDescription.created_at.desc())
+            .limit(1)
+        )
+        if newest is not None:
+            newest.is_active = True
+            await db.commit()

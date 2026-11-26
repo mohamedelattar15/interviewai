@@ -3,11 +3,17 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { JobCard } from "@/features/profile/JobCard";
 import {
+  activateJobDescription,
   createJobDescription,
+  deleteJobDescription,
   listJobDescriptions,
+  updateJobDescription,
   type JobDescriptionSummary,
 } from "@/shared/api/candidate";
+
+const MAX_DESCRIPTION = 20000;
 
 export default function JobPage() {
   const [jobs, setJobs] = useState<JobDescriptionSummary[]>([]);
@@ -36,8 +42,15 @@ export default function JobPage() {
         description_text: description.trim(),
       });
       setJobs([
-        { id: created.id, title: created.title, company: created.company, created_at: created.created_at },
-        ...jobs,
+        {
+          id: created.id,
+          title: created.title,
+          company: created.company,
+          description_text: created.description_text,
+          is_active: created.is_active,
+          created_at: created.created_at,
+        },
+        ...jobs.map((job) => ({ ...job, is_active: job.is_active && !created.is_active })),
       ]);
       setTitle("");
       setCompany("");
@@ -48,8 +61,39 @@ export default function JobPage() {
     }
   }
 
+  async function activate(id: string) {
+    const activated = await activateJobDescription(id);
+    setJobs(jobs.map((job) => ({ ...job, is_active: job.id === activated.id })));
+  }
+
+  async function remove(id: string) {
+    await deleteJobDescription(id);
+    const remaining = jobs.filter((job) => job.id !== id);
+    setJobs(remaining);
+  }
+
+  async function save(
+    id: string,
+    input: { title: string; company: string | null; description_text: string },
+  ) {
+    const updated = await updateJobDescription(id, input);
+    setJobs(
+      jobs.map((job) =>
+        job.id === id
+          ? {
+              ...job,
+              title: updated.title,
+              company: updated.company,
+              description_text: updated.description_text,
+            }
+          : job,
+      ),
+    );
+    setMessage("Offre mise ? jour.");
+  }
+
   return (
-    <div className="container narrow-wide">
+    <div className="container">
       <section className="card">
         <div className="interview-head">
           <div>
@@ -125,17 +169,17 @@ export default function JobPage() {
         {jobs.length === 0 ? (
           <p className="muted">Aucune offre enregistrée pour le moment.</p>
         ) : (
-          <ul className="list">
+          <div className="card-grid">
             {jobs.map((job) => (
-              <li key={job.id}>
-                <div className="row between">
-                  <strong>{job.title}</strong>
-                  <span className="item-meta">{new Date(job.created_at).toLocaleDateString("fr-FR")}</span>
-                </div>
-                {job.company && <span className="item-meta">{job.company}</span>}
-              </li>
+              <JobCard
+                key={job.id}
+                job={job}
+                onActivate={() => activate(job.id)}
+                onDelete={() => remove(job.id)}
+                onSave={(input) => save(job.id, input)}
+              />
             ))}
-          </ul>
+          </div>
         )}
       </section>
     </div>

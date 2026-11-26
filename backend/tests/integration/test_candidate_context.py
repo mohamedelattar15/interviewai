@@ -1,4 +1,5 @@
 import asyncio
+import sys
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -7,6 +8,9 @@ from sqlalchemy import delete
 from app.db.session import SessionFactory, engine
 from app.main import app
 from app.models import User
+
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 FRONTEND_ORIGIN = "http://localhost:3000"
 PASSWORD = "ExamplePass1234!Local"
@@ -94,7 +98,9 @@ def test_profile_and_job_descriptions_are_owned_and_bounded() -> None:
                 ).status_code
                 == 422
             )
-            assert client.get("/api/v1/job-descriptions").json()[0]["id"] == job["id"]
+            listed = client.get("/api/v1/job-descriptions").json()
+            assert listed[0]["id"] == job["id"]
+            assert listed[0]["is_active"] is True
             assert client.get(f"/api/v1/job-descriptions/{job['id']}").status_code == 200
 
             register_and_login(client, email_b)
@@ -106,6 +112,57 @@ def test_profile_and_job_descriptions_are_owned_and_bounded() -> None:
         async def cleanup() -> None:
             async with SessionFactory() as session:
                 await session.execute(delete(User).where(User.email.in_([email_a, email_b])))
+                await session.commit()
+            await engine.dispose()
+
+        asyncio.run(cleanup(), loop_factory=asyncio.SelectorEventLoop)
+
+
+def test_job_offer_can_be_updated_activated_and_deleted() -> None:
+    email = f"phase3-job-{uuid4().hex}@example.com"
+    headers = {"Origin": FRONTEND_ORIGIN}
+    try:
+        with TestClient(app) as client:
+            register_and_login(client, email)
+            first = client.post(
+                "/api/v1/job-descriptions",
+                json={"title": "Offre A", "description_text": "Une description de poste assez longue."},
+                headers=headers,
+            ).json()
+            second = client.post(
+                "/api/v1/job-descriptions",
+                json={"title": "Offre B", "description_text": "Une autre description de poste longue."},
+                headers=headers,
+            ).json()
+            assert first["is_active"] is True
+            assert second["is_active"] is False
+
+            activated = client.post(f"/api/v1/job-descriptions/{second['id']}/activate", headers=headers)
+            assert activated.status_code == 200
+            assert activated.json()["is_active"] is True
+            jobs = {item["id"]: item for item in client.get("/api/v1/job-descriptions").json()}
+            assert jobs[second["id"]]["is_active"] is True
+            assert jobs[first["id"]]["is_active"] is False
+
+            updated = client.put(
+                f"/api/v1/job-descriptions/{first['id']}",
+                json={"title": "Offre A modifi?e", "description_text": "Description mise ? jour du poste."},
+                headers=headers,
+            )
+            assert updated.status_code == 200
+            assert updated.json()["title"] == "Offre A modifi?e"
+
+            assert (
+                client.delete(f"/api/v1/job-descriptions/{second['id']}", headers=headers).status_code == 204
+            )
+            remaining = client.get("/api/v1/job-descriptions").json()
+            assert [item["id"] for item in remaining] == [first["id"]]
+            assert remaining[0]["is_active"] is True
+    finally:
+
+        async def cleanup() -> None:
+            async with SessionFactory() as session:
+                await session.execute(delete(User).where(User.email == email))
                 await session.commit()
             await engine.dispose()
 
