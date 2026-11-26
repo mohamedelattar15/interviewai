@@ -24,6 +24,7 @@ class CandidateProfile(Base):
     education_json: Mapped[list[dict]] = mapped_column(
         JSON, default=list, server_default="[]", nullable=False
     )
+    projects_json: Mapped[list[dict]] = mapped_column(JSON, default=list, server_default="[]", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

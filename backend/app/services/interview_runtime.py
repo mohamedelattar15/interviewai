@@ -91,6 +91,12 @@ async def profile_snapshot(db: AsyncSession, user_id: UUID) -> str:
         )
     for entry in profile.education_json[:4]:
         parts.append(f"{entry.get('degree', '')} at {entry.get('institution') or 'n/a'}")
+    for entry in profile.projects_json[:5]:
+        label = "Publication" if entry.get("kind") == "publication" else "Project"
+        parts.append(
+            f"{label}: {entry.get('name', '')} - {(entry.get('summary') or '')[:160]}"
+            f" {entry.get('reference') or ''}".strip()
+        )
     return "\n".join(part for part in parts if part)[:2500]
 
 

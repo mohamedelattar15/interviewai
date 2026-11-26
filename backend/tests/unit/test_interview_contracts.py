@@ -88,3 +88,25 @@ def test_interview_detail_requires_answers_list() -> None:
             finished_at=now + timedelta(minutes=5),
             turns=[InterviewerTurn.model_validate(turn("closing"))],
         )
+
+
+def test_profile_projects_accept_publications() -> None:
+    from app.schemas.candidate import ProfileUpdate
+
+    profile = ProfileUpdate(
+        projects=[
+            {"name": "D?tection de fraude", "kind": "project", "summary": "Mod?le XGBoost"},
+            {
+                "name": "Vision Transformers pour l'imagerie m?dicale",
+                "kind": "publication",
+                "reference": "Conf?rence X, 2026, doi:10.0000/example",
+            },
+        ]
+    )
+    assert [item.kind for item in profile.projects] == ["project", "publication"]
+    assert profile.projects[1].reference.startswith("Conf")
+    try:
+        ProfileUpdate(projects=[{"name": "x", "kind": "thesis"}])
+    except ValueError:
+        return
+    raise AssertionError("unknown project kinds must be rejected")

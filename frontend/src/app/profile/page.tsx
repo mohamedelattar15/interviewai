@@ -4,7 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { CvImport } from "@/features/profile/CvImport";
-import { EducationList, ExperienceList } from "@/features/profile/ProfileItems";
+import {
+  EducationList,
+  ExperienceList,
+  ProjectList,
+  type ProjectItem,
+} from "@/features/profile/ProfileItems";
 import {
   analyzeCv,
   confirmCvExtraction,
@@ -21,6 +26,7 @@ export default function ProfilePage() {
   const [skills, setSkills] = useState("");
   const [experiences, setExperiences] = useState<Profile["experience"]>([]);
   const [educations, setEducations] = useState<Profile["education"]>([]);
+  const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [cv, setCv] = useState<CvDocument | null>(null);
   const [extraction, setExtraction] = useState<CvExtraction | null>(null);
   const [error, setError] = useState("");
@@ -34,6 +40,7 @@ export default function ProfilePage() {
         setSkills(loaded.skills.join(", "));
         setExperiences(loaded.experience);
         setEducations(loaded.education);
+        setProjects(loaded.projects ?? []);
       })
       .catch((cause: unknown) =>
         setError(cause instanceof Error ? cause.message : "Chargement impossible."),
@@ -63,10 +70,19 @@ export default function ProfilePage() {
             institution: item.institution?.trim() || null,
             period: item.period?.trim() || null,
           })),
+        projects: projects
+          .filter((item) => item.name.trim())
+          .map((item) => ({
+            name: item.name.trim(),
+            summary: item.summary?.trim() || null,
+            kind: item.kind ?? "project",
+            reference: item.reference?.trim() || null,
+          })),
       });
       setProfile(saved);
       setExperiences(saved.experience);
       setEducations(saved.education);
+      setProjects(saved.projects ?? []);
       setMessage("Profil enregistr?.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Enregistrement impossible.");
@@ -94,10 +110,11 @@ export default function ProfilePage() {
       setSkills(saved.skills.join(", "));
       setExperiences(saved.experience);
       setEducations(saved.education);
+      setProjects(saved.projects ?? []);
       setExtraction({ ...extraction!, review_status: "confirmed" });
-      setMessage("Profil pr?rempli depuis le CV. V?rifiez et corrigez les champs.");
+      setMessage("Profil prérempli depuis le CV. Vérifiez et corrigez les champs.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Pr?remplissage impossible.");
+      setError(cause instanceof Error ? cause.message : "Préremplissage impossible.");
     }
   }
 
@@ -109,11 +126,11 @@ export default function ProfilePage() {
             <p className="eyebrow">Profil candidat</p>
             <h1>Mon parcours</h1>
             <p className="intro">
-              Saisissez vos exp?riences et formations, ou importez un CV pour pr?remplir ce profil.
+              Saisissez vos expériences et formations, ou importez un CV pour préremplir ce profil.
             </p>
           </div>
           <Link className="button primary" href="/job">
-            Offre vis?e ?
+            Offre visée →
           </Link>
         </div>
         {(error || message) && (
@@ -132,7 +149,7 @@ export default function ProfilePage() {
               <h2>Mon CV</h2>
             </div>
           </div>
-          <p className="intro">Facultatif. L?IA propose un parcours que vous validez ensuite.</p>
+          <p className="intro">Facultatif. L’IA propose un parcours que vous validez ensuite.</p>
           <CvImport
             cv={cv}
             extraction={extraction}
@@ -164,14 +181,14 @@ export default function ProfilePage() {
             <input
               id="headline"
               maxLength={180}
-              placeholder="?tudiant Master, D?veloppeur?"
+              placeholder="Étudiant Master, Développeur…"
               value={headline}
               onChange={(event) => setHeadline(event.target.value)}
             />
-            <label htmlFor="skills">Comp?tences</label>
+            <label htmlFor="skills">Compétences</label>
             <input
               id="skills"
-              placeholder="Python, FastAPI, SQL?"
+              placeholder="Python, FastAPI, SQL…"
               value={skills}
               onChange={(event) => setSkills(event.target.value)}
             />
@@ -186,12 +203,13 @@ export default function ProfilePage() {
         <div className="section-head">
           <div>
             <p className="eyebrow">Parcours</p>
-            <h2>Exp?riences, projets et formations</h2>
+            <h2>Expériences, formations, projets et publications</h2>
           </div>
         </div>
         <form className="form" onSubmit={submitProfile}>
           <ExperienceList items={experiences} onChange={setExperiences} />
           <EducationList items={educations} onChange={setEducations} />
+          <ProjectList items={projects} onChange={setProjects} />
           <button className="primary" disabled={!profile}>
             Enregistrer le parcours
           </button>

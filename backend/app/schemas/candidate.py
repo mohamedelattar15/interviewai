@@ -20,11 +20,21 @@ class EducationEntry(BaseModel):
     period: str | None = Field(default=None, max_length=80)
 
 
+class ProjectEntry(BaseModel):
+    name: str = Field(min_length=1, max_length=180)
+    organization: str | None = Field(default=None, max_length=180)
+    period: str | None = Field(default=None, max_length=80)
+    summary: str | None = Field(default=None, max_length=2000)
+    kind: Literal["project", "publication"] = "project"
+    reference: str | None = Field(default=None, max_length=300)
+
+
 class ProfileUpdate(BaseModel):
     headline: str | None = Field(default=None, max_length=180)
     skills: list[Skill] = Field(default_factory=list, max_length=50)
     experience: list[ExperienceEntry] = Field(default_factory=list, max_length=20)
     education: list[EducationEntry] = Field(default_factory=list, max_length=10)
+    projects: list[ProjectEntry] = Field(default_factory=list, max_length=20)
 
     @field_validator("headline")
     @classmethod
@@ -108,6 +118,8 @@ class CvExperience(BaseModel):
 class CvProject(BaseModel):
     name: str = Field(default="", max_length=180)
     summary: str = Field(default="", max_length=1000)
+    kind: Literal["project", "publication"] = "project"
+    reference: str = Field(default="", max_length=300)
 
 
 class CvExtractionResult(BaseModel):

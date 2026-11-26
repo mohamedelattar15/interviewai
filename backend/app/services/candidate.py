@@ -17,6 +17,7 @@ from app.schemas.candidate import (
     JobDescriptionSummary,
     ProfileResponse,
     ProfileUpdate,
+    ProjectEntry,
 )
 from app.services.consent import require_processing_consent
 from app.services.cv_extract import PdfUnreadable, extract_text
@@ -41,6 +42,7 @@ def profile_response(profile: CandidateProfile) -> ProfileResponse:
         skills=profile.skills_json,
         experience=profile.experience_json,
         education=profile.education_json,
+        projects=profile.projects_json,
         updated_at=profile.updated_at,
     )
 
@@ -59,6 +61,7 @@ async def save_profile(db: AsyncSession, user: User, payload: ProfileUpdate) -> 
         "skills_json": payload.skills,
         "experience_json": [entry.model_dump() for entry in payload.experience],
         "education_json": [entry.model_dump() for entry in payload.education],
+        "projects_json": [entry.model_dump() for entry in payload.projects],
     }
     if profile is None:
         profile = CandidateProfile(user_id=user.id, **values)
@@ -215,20 +218,21 @@ async def confirm_extraction(db: AsyncSession, cv_id: UUID, user: User) -> Profi
     if extraction is None:
         raise HTTPException(status_code=404, detail="RESOURCE_NOT_FOUND")
     extracted = CvExtractionResult.model_validate(extraction.extracted_profile_json)
-    combined_experience = [
+    experiences = [
         ExperienceEntry(
-            role=entry.role or "Expérience",
+            role=entry.role or "Exp?rience",
             organization=entry.organization or None,
             period=entry.years or None,
             summary="; ".join(entry.highlights)[:2000] or None,
         )
         for entry in extracted.experience
-    ] + [
-        ExperienceEntry(
-            role=f"Projet : {project.name}" if project.name else "Projet académique",
-            organization="Projet académique / personnel",
-            period=None,
+    ]
+    projects = [
+        ProjectEntry(
+            name=project.name or "Projet",
             summary=project.summary[:2000] if project.summary else None,
+            kind=project.kind,
+            reference=project.reference or None,
         )
         for project in extracted.projects
         if project.name or project.summary
@@ -239,7 +243,8 @@ async def confirm_extraction(db: AsyncSession, cv_id: UUID, user: User) -> Profi
         ProfileUpdate(
             headline=extracted.headline or None,
             skills=extracted.skills,
-            experience=combined_experience[:20],
+            experience=experiences[:20],
+            projects=projects[:20],
             education=[
                 EducationEntry(
                     degree=entry.degree or entry.field or "Formation",

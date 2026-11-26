@@ -20,10 +20,13 @@ Return EVERY experience, internship and academic project as a separate experienc
 For a student, put internships and academic projects in "experience" as well as in "projects".
 Always copy date ranges exactly as written in the text into the "years" fields;
 never leave them empty when present.
+Separate academic projects from scientific publications: use
+"kind":"publication" for papers, conferences or journals with the citation in "reference",
+and "kind":"project" for academic or personal projects.
 Return json shaped like:
 {"headline":"","education":[{"degree":"","field":"","institution":"","years":""}],
  "experience":[{"role":"","organization":"","years":"","highlights":[""]}],
- "skills":[""],"projects":[{"name":"","summary":""}]}"""
+ "skills":[""],"projects":[{"name":"","summary":"","kind":"project|publication","reference":""}]}"""
 
 
 async def extract_profile(language: str, scrubbed_text: str, user_id=None) -> CvExtractionResult:

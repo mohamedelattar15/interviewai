@@ -6,6 +6,14 @@ export interface Profile {
   skills: string[];
   experience: { role: string; organization?: string | null; period?: string | null; summary?: string | null }[];
   education: { degree: string; institution?: string | null; period?: string | null }[];
+  projects: {
+    name: string;
+    organization?: string | null;
+    period?: string | null;
+    summary?: string | null;
+    kind?: "project" | "publication";
+    reference?: string | null;
+  }[];
   updated_at: string | null;
 }
 
@@ -14,6 +22,7 @@ export interface ProfileInput {
   skills: string[];
   experience: Profile["experience"];
   education: Profile["education"];
+  projects: Profile["projects"];
 }
 
 export interface CvExtraction {
@@ -26,7 +35,7 @@ export interface CvExtraction {
     education: { degree: string; field: string; institution: string; years: string }[];
     experience: { role: string; organization: string; years: string; highlights: string[] }[];
     skills: string[];
-    projects: { name: string; summary: string }[];
+    projects: { name: string; summary: string; kind: "project" | "publication"; reference: string }[];
   };
   created_at: string;
 }
