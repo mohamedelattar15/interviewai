@@ -1,0 +1,123 @@
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001/api/v1";
+
+export type Language = "en" | "fr";
+export type InputMethod = "speech" | "typed";
+
+export interface InterviewTurn {
+  turn_id: string;
+  question_id: string;
+  kind: "opening" | "question" | "follow_up" | "closing";
+  text: string;
+  language: Language;
+}
+
+export interface TurnResponse {
+  accepted: boolean;
+  interview_id: string;
+  status: "active" | "complete";
+  turn: InterviewTurn;
+  progress: { question_index: number; max_questions: number };
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...init?.headers },
+    });
+  } catch (cause) {
+    if (cause instanceof TypeError) {
+      throw new Error(
+        `Impossible de joindre l’API (${API_URL}). Vérifiez que le backend et PostgreSQL sont démarrés.`,
+      );
+    }
+    throw cause;
+  }
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as
+      | { error?: { message?: string }; detail?: string }
+      | null;
+    if (response.status === 401) {
+      throw new Error("Connectez-vous pour démarrer un entretien.");
+    }
+    throw new Error(body?.error?.message ?? body?.detail ?? "Le serveur ne répond pas pour le moment.");
+  }
+  return (await response.json()) as T;
+}
+
+export async function createInterview(language: Language): Promise<{ id: string }> {
+  return request("/interviews", {
+    method: "POST",
+    body: JSON.stringify({ language, interview_type: "technical", difficulty: "intermediate", max_questions: 3 }),
+  });
+}
+
+export function startInterview(id: string): Promise<TurnResponse> {
+  return request(`/interviews/${id}/start`, { method: "POST" });
+}
+
+export interface InterviewSummary {
+  id: string;
+  status: string;
+  language: Language;
+  interview_type: "technical" | "hr" | "behavioral";
+  difficulty: string;
+  max_questions: number;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface InterviewDetail extends InterviewSummary {
+  turns: InterviewTurn[];
+  answers: {
+    question_id: string;
+    transcript_confirmed: string;
+    input_method: InputMethod;
+    created_at: string;
+  }[];
+}
+
+export function submitAnswer(
+  id: string,
+  answer: {
+    event_id: string;
+    question_id: string;
+    transcript_raw: string;
+    transcript_confirmed: string;
+    input_method: InputMethod;
+    started_at: string;
+    completed_at: string;
+  },
+): Promise<TurnResponse> {
+  return request(`/interviews/${id}/answers`, { method: "POST", body: JSON.stringify(answer) });
+}
+
+export async function listInterviews(): Promise<InterviewSummary[]> {
+  return request("/interviews");
+}
+
+export async function getInterview(id: string): Promise<InterviewDetail> {
+  return request(`/interviews/${id}`);
+}
+
+export function endInterview(id: string): Promise<TurnResponse> {
+  return request(`/interviews/${id}/end`, { method: "POST" });
+}
+
+export interface PracticeReport {
+  session_id: string;
+  summary: string;
+  strengths: string[];
+  improvement_areas: string[];
+  practice_suggestions: string[];
+  per_question: { question_id: string; question: string; levels: Record<string, string> }[];
+  limitations: string[];
+  missing_evaluations: number;
+}
+
+export function getReport(id: string): Promise<PracticeReport> {
+  return request(`/interviews/${id}/report`);
+}

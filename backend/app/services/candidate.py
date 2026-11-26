@@ -1,0 +1,242 @@
+from uuid import UUID
+
+from fastapi import HTTPException, UploadFile
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import CandidateProfile, CvDocument, CvExtraction, JobDescription, User
+from app.schemas.candidate import (
+    CvDocumentResponse,
+    CvExtractionResponse,
+    CvExtractionResult,
+    EducationEntry,
+    ExperienceEntry,
+    JobDescriptionCreate,
+    JobDescriptionResponse,
+    JobDescriptionSummary,
+    ProfileResponse,
+    ProfileUpdate,
+)
+from app.services.consent import require_processing_consent
+from app.services.cv_extract import PdfUnreadable, extract_text
+from app.services.cv_profile import SCHEMA_VERSION, extract_profile
+from app.services.cv_scrub import scrub_identifiers
+from app.services.cv_storage import (
+    InvalidUpload,
+    remove_stored_file,
+    safe_display_name,
+    store_upload,
+    stored_path,
+)
+from app.services.llm import LLMError
+
+
+def profile_response(profile: CandidateProfile) -> ProfileResponse:
+    return ProfileResponse(
+        id=profile.id,
+        headline=profile.headline,
+        skills=profile.skills_json,
+        experience=profile.experience_json,
+        education=profile.education_json,
+        updated_at=profile.updated_at,
+    )
+
+
+async def get_profile(db: AsyncSession, user: User) -> ProfileResponse:
+    profile = await db.scalar(select(CandidateProfile).where(CandidateProfile.user_id == user.id))
+    if profile is None:
+        return ProfileResponse(id=user.id, headline=None, skills=[], experience=[])
+    return profile_response(profile)
+
+
+async def save_profile(db: AsyncSession, user: User, payload: ProfileUpdate) -> ProfileResponse:
+    profile = await db.scalar(select(CandidateProfile).where(CandidateProfile.user_id == user.id))
+    values = {
+        "headline": payload.headline,
+        "skills_json": payload.skills,
+        "experience_json": [entry.model_dump() for entry in payload.experience],
+        "education_json": [entry.model_dump() for entry in payload.education],
+    }
+    if profile is None:
+        profile = CandidateProfile(user_id=user.id, **values)
+        db.add(profile)
+    else:
+        for key, value in values.items():
+            setattr(profile, key, value)
+    await db.commit()
+    await db.refresh(profile)
+    return profile_response(profile)
+
+
+def job_response(job: JobDescription) -> JobDescriptionResponse:
+    return JobDescriptionResponse(
+        id=job.id,
+        title=job.title,
+        company=job.company,
+        description_text=job.description_text,
+        created_at=job.created_at,
+    )
+
+
+async def create_job_description(
+    db: AsyncSession, user: User, payload: JobDescriptionCreate
+) -> JobDescriptionResponse:
+    job = JobDescription(user_id=user.id, **payload.model_dump())
+    db.add(job)
+    await db.commit()
+    await db.refresh(job)
+    return job_response(job)
+
+
+async def list_job_descriptions(db: AsyncSession, user: User) -> list[JobDescriptionSummary]:
+    rows = await db.scalars(
+        select(JobDescription)
+        .where(JobDescription.user_id == user.id)
+        .order_by(JobDescription.created_at.desc())
+    )
+    return [
+        JobDescriptionSummary(id=job.id, title=job.title, company=job.company, created_at=job.created_at)
+        for job in rows
+    ]
+
+
+async def owned_job_description(db: AsyncSession, job_id: UUID, user: User) -> JobDescriptionResponse:
+    job = await db.scalar(
+        select(JobDescription).where(JobDescription.id == job_id, JobDescription.user_id == user.id)
+    )
+    if job is None:
+        raise HTTPException(status_code=404, detail="RESOURCE_NOT_FOUND")
+    return job_response(job)
+
+
+def cv_response(document: CvDocument) -> CvDocumentResponse:
+    return CvDocumentResponse(
+        id=document.id,
+        file_name=document.file_name,
+        mime_type=document.mime_type,
+        size_bytes=document.size_bytes,
+        status=document.status,
+        created_at=document.created_at,
+    )
+
+
+def extraction_response(extraction: CvExtraction) -> CvExtractionResponse:
+    return CvExtractionResponse(
+        id=extraction.id,
+        cv_document_id=extraction.cv_document_id,
+        schema_version=extraction.schema_version,
+        review_status=extraction.review_status,
+        extracted=CvExtractionResult.model_validate(extraction.extracted_profile_json),
+        created_at=extraction.created_at,
+    )
+
+
+async def upload_cv(db: AsyncSession, user: User, upload: UploadFile) -> CvDocumentResponse:
+    await require_processing_consent(db, user)
+    try:
+        storage_key, size, checksum = await store_upload(upload)
+    except InvalidUpload as exc:
+        raise HTTPException(status_code=422, detail="INVALID_CV_FILE") from exc
+    document = CvDocument(
+        user_id=user.id,
+        storage_key=storage_key,
+        file_name=safe_display_name(upload.filename),
+        mime_type="application/pdf",
+        size_bytes=size,
+        checksum=checksum,
+    )
+    db.add(document)
+    try:
+        await db.commit()
+    except Exception:
+        remove_stored_file(storage_key)
+        raise
+    await db.refresh(document)
+    return cv_response(document)
+
+
+async def owned_cv(db: AsyncSession, cv_id: UUID, user: User) -> CvDocument:
+    document = await db.scalar(
+        select(CvDocument).where(CvDocument.id == cv_id, CvDocument.user_id == user.id)
+    )
+    if document is None:
+        raise HTTPException(status_code=404, detail="RESOURCE_NOT_FOUND")
+    return document
+
+
+async def delete_cv(db: AsyncSession, cv_id: UUID, user: User) -> None:
+    document = await owned_cv(db, cv_id, user)
+    storage_key = document.storage_key
+    await db.delete(document)
+    await db.commit()
+    remove_stored_file(storage_key)
+
+
+async def analyze_cv(db: AsyncSession, cv_id: UUID, user: User, language: str) -> CvExtractionResponse:
+    document = await owned_cv(db, cv_id, user)
+    existing = await db.scalar(select(CvExtraction).where(CvExtraction.cv_document_id == document.id))
+    if existing:
+        return extraction_response(existing)
+    try:
+        text = await extract_text(stored_path(document.storage_key))
+    except PdfUnreadable as exc:
+        document.status = "needs_manual_entry"
+        await db.commit()
+        raise HTTPException(status_code=422, detail="CV_TEXT_UNAVAILABLE") from exc
+    if not text:
+        document.status = "needs_manual_entry"
+        await db.commit()
+        raise HTTPException(status_code=422, detail="CV_TEXT_UNAVAILABLE")
+    name = user.email.split("@")[0] if user.email else None
+    try:
+        extracted = await extract_profile(language, scrub_identifiers(text, name), user.id)
+    except LLMError:
+        document.status = "extraction_failed"
+        await db.commit()
+        raise
+    extraction = CvExtraction(
+        cv_document_id=document.id,
+        schema_version=SCHEMA_VERSION,
+        extracted_profile_json=extracted.model_dump(),
+    )
+    db.add(extraction)
+    document.status = "extracted"
+    await db.commit()
+    await db.refresh(extraction)
+    return extraction_response(extraction)
+
+
+async def confirm_extraction(db: AsyncSession, cv_id: UUID, user: User) -> ProfileResponse:
+    document = await owned_cv(db, cv_id, user)
+    extraction = await db.scalar(select(CvExtraction).where(CvExtraction.cv_document_id == document.id))
+    if extraction is None:
+        raise HTTPException(status_code=404, detail="RESOURCE_NOT_FOUND")
+    extracted = CvExtractionResult.model_validate(extraction.extracted_profile_json)
+    profile = await save_profile(
+        db,
+        user,
+        ProfileUpdate(
+            headline=extracted.headline or None,
+            skills=extracted.skills,
+            experience=[
+                ExperienceEntry(
+                    role=entry.role or "Expérience",
+                    organization=entry.organization or None,
+                    period=entry.years or None,
+                    summary="; ".join(entry.highlights)[:2000] or None,
+                )
+                for entry in extracted.experience
+            ],
+            education=[
+                EducationEntry(
+                    degree=entry.degree or entry.field or "Formation",
+                    institution=entry.institution or None,
+                    period=entry.years or None,
+                )
+                for entry in extracted.education
+            ],
+        ),
+    )
+    extraction.review_status = "confirmed"
+    await db.commit()
+    return profile

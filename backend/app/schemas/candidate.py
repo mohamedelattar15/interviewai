@@ -1,0 +1,139 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field, field_validator
+
+Skill = str
+
+
+class ExperienceEntry(BaseModel):
+    role: str = Field(min_length=1, max_length=180)
+    organization: str | None = Field(default=None, max_length=180)
+    period: str | None = Field(default=None, max_length=80)
+    summary: str | None = Field(default=None, max_length=2000)
+
+
+class EducationEntry(BaseModel):
+    degree: str = Field(min_length=1, max_length=180)
+    institution: str | None = Field(default=None, max_length=180)
+    period: str | None = Field(default=None, max_length=80)
+
+
+class ProfileUpdate(BaseModel):
+    headline: str | None = Field(default=None, max_length=180)
+    skills: list[Skill] = Field(default_factory=list, max_length=50)
+    experience: list[ExperienceEntry] = Field(default_factory=list, max_length=20)
+    education: list[EducationEntry] = Field(default_factory=list, max_length=10)
+
+    @field_validator("headline")
+    @classmethod
+    def trim_headline(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        trimmed = value.strip()
+        return trimmed or None
+
+    @field_validator("skills")
+    @classmethod
+    def trim_skills(cls, values: list[Skill]) -> list[Skill]:
+        cleaned = [value.strip()[:80] for value in values if value.strip()]
+        return list(dict.fromkeys(cleaned))
+
+
+class ProfileResponse(ProfileUpdate):
+    id: UUID
+    updated_at: datetime | None = None
+
+
+class JobDescriptionCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=180)
+    company: str | None = Field(default=None, max_length=180)
+    description_text: str = Field(min_length=20, max_length=20000)
+
+    @field_validator("title", "description_text")
+    @classmethod
+    def require_visible_text(cls, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("This field must not be blank.")
+        return trimmed
+
+    @field_validator("company")
+    @classmethod
+    def trim_company(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or None
+
+
+class JobDescriptionResponse(BaseModel):
+    id: UUID
+    title: str
+    company: str | None
+    description_text: str
+    created_at: datetime
+
+
+class JobDescriptionSummary(BaseModel):
+    id: UUID
+    title: str
+    company: str | None
+    created_at: datetime
+
+
+class CvDocumentResponse(BaseModel):
+    id: UUID
+    file_name: str
+    mime_type: str
+    size_bytes: int
+    status: Literal["uploaded", "needs_manual_entry", "extracted", "extraction_failed"]
+    created_at: datetime
+
+
+class CvEducation(BaseModel):
+    degree: str = Field(default="", max_length=180)
+    field: str = Field(default="", max_length=180)
+    institution: str = Field(default="", max_length=180)
+    years: str = Field(default="", max_length=40)
+
+
+class CvExperience(BaseModel):
+    role: str = Field(default="", max_length=180)
+    organization: str = Field(default="", max_length=180)
+    years: str = Field(default="", max_length=40)
+    highlights: list[str] = Field(default_factory=list, max_length=10)
+
+
+class CvProject(BaseModel):
+    name: str = Field(default="", max_length=180)
+    summary: str = Field(default="", max_length=1000)
+
+
+class CvExtractionResult(BaseModel):
+    headline: str = Field(default="", max_length=180)
+    education: list[CvEducation] = Field(default_factory=list, max_length=10)
+    experience: list[CvExperience] = Field(default_factory=list, max_length=20)
+    skills: list[str] = Field(default_factory=list, max_length=50)
+    projects: list[CvProject] = Field(default_factory=list, max_length=10)
+
+
+class CvExtractionResponse(BaseModel):
+    id: UUID
+    cv_document_id: UUID
+    schema_version: str
+    review_status: Literal["unverified", "confirmed"]
+    extracted: CvExtractionResult
+    created_at: datetime
+
+
+class ConsentRequest(BaseModel):
+    purpose: Literal["processing", "history_retention"]
+    decision: Literal["granted", "declined"]
+
+
+class ConsentStatus(BaseModel):
+    notice_version: str
+    notice_text: str
+    processing: str | None
+    history_retention: str | None

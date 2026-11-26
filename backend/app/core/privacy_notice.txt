@@ -1,0 +1,17 @@
+DRAFT, REQUIRES LEGAL REVIEW — version 2026-11-24
+
+InterviewAI est un outil d'entraînement aux entretiens, pas un outil de recrutement.
+
+Données traitées : votre adresse e-mail, votre profil, les descriptions de poste, les CV que vous envoyez, les
+transcriptions brutes et confirmées de vos réponses, les évaluations et les rapports.
+
+Prestataires externes :
+- DeepSeek reçoit le texte de votre CV après suppression des identifiants directs, votre profil résumé, les
+  descriptions de poste, les questions et vos réponses confirmées.
+- Le service vocal de votre navigateur peut recevoir l'audio du microphone. Aucun audio n'est stocké sur le serveur.
+
+Conservation : les réponses et checkpoints restent dans la base PostgreSQL locale jusqu'à la suppression de la
+base ou la suppression de votre compte. Les métriques d'usage (tokens, latence, coût estimé) ne contiennent aucun
+contenu et sont conservées pour l'exploitation.
+
+Vos droits : vous pouvez supprimer un entretien ou votre compte depuis l'application.

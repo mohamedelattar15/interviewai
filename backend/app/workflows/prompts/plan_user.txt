@@ -1,0 +1,3 @@
+language: {language}
+candidate_summary: <data>{candidate_summary}</data>
+job_summary: <data>{job_summary}</data>

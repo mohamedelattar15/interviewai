@@ -1,0 +1,6 @@
+language: {language}
+rubric_version: {rubric_version}
+dimensions: {dimensions}
+question: {question}
+expected_concepts: {expected_concepts}
+<data>{candidate_answer}</data>

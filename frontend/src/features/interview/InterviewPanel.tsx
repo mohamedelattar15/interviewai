@@ -1,0 +1,374 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { getConsent, saveConsent, type ConsentStatus } from "@/shared/api/candidate";
+import {
+  createInterview,
+  endInterview,
+  submitAnswer,
+  startInterview,
+  type InputMethod,
+  type InterviewTurn,
+  type Language,
+} from "@/shared/api/interviews";
+import {
+  createSpeechInput,
+  hasVoice,
+  speechCapabilities,
+  speechInputAvailable,
+  speechOutputAvailable,
+  speak,
+  type SpeechCapabilities,
+  type SpeechInputController,
+} from "@/shared/voice/browserVoice";
+
+type Status = "idle" | "starting" | "speaking" | "listening" | "reviewing" | "submitting" | "error" | "finished";
+type PendingAnswer = Parameters<typeof submitAnswer>[1];
+
+const STATUS_LABELS: Record<Status, string> = {
+  idle: "Prêt",
+  starting: "Préparation",
+  speaking: "Question lue à voix haute",
+  listening: "À vous de répondre",
+  reviewing: "Relisez votre réponse",
+  submitting: "Envoi en cours",
+  error: "Action requise",
+  finished: "Entretien terminé",
+};
+
+export function InterviewPanel({ language }: { language: Language }) {
+  const [status, setStatus] = useState<Status>("idle");
+  const [turn, setTurn] = useState<InterviewTurn | null>(null);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [rawTranscript, setRawTranscript] = useState("");
+  const [confirmedTranscript, setConfirmedTranscript] = useState("");
+  const [inputMethod, setInputMethod] = useState<InputMethod>("speech");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [capabilities, setCapabilities] = useState<SpeechCapabilities | null>(null);
+  const [consent, setConsent] = useState<ConsentStatus | null>(null);
+  const sessionId = useRef<string | null>(null);
+  const recognition = useRef<SpeechInputController | null>(null);
+  const answerStartedAt = useRef(new Date().toISOString());
+  const pendingAnswer = useRef<PendingAnswer | null>(null);
+
+  function resumeListening() {
+    const controller = recognition.current;
+    if (controller) {
+      setError("");
+      setStatus("listening");
+      controller.restart();
+      return;
+    }
+    if (!turn) return;
+    beginListening(turn.language, true);
+  }
+
+  function stopListening() {
+    recognition.current?.stop();
+    recognition.current = null;
+  }
+
+  function beginListening(selectedLanguage: Language, resume = false) {
+    stopListening();
+    if (!speechInputAvailable()) {
+      setInputMethod("typed");
+      setStatus("reviewing");
+      return;
+    }
+    const previousRaw = resume ? rawTranscript : "";
+    const previousConfirmed = resume ? confirmedTranscript : "";
+    const controller = createSpeechInput(
+      selectedLanguage,
+      (text) => {
+        setRawTranscript(text);
+        const newText = text.slice(previousRaw.length).trim();
+        setConfirmedTranscript(resume ? `${previousConfirmed} ${newText}`.trim() : text);
+      },
+      (message) => {
+        setError(message);
+        setStatus("reviewing");
+      },
+      previousRaw,
+    );
+    if (!controller) {
+      setInputMethod("typed");
+      setStatus("reviewing");
+      return;
+    }
+    recognition.current = controller;
+    setInputMethod("speech");
+    answerStartedAt.current = new Date().toISOString();
+    setStatus("listening");
+    controller.start();
+  }
+
+  async function playTurn(nextTurn: InterviewTurn, nextIndex: number) {
+    stopListening();
+    setTurn(nextTurn);
+    setQuestionIndex(nextIndex);
+    setRawTranscript("");
+    setConfirmedTranscript("");
+    setError("");
+    answerStartedAt.current = new Date().toISOString();
+    if (nextTurn.kind === "closing") {
+      setStatus("finished");
+      if (speechOutputAvailable() && hasVoice(nextTurn.language)) {
+        void speak(nextTurn.text, nextTurn.language).catch(() => undefined);
+      }
+      return;
+    }
+    if (speechOutputAvailable() && hasVoice(nextTurn.language)) {
+      try {
+        setStatus("speaking");
+        await speak(nextTurn.text, nextTurn.language);
+      } catch {
+        setError("La voix de synthèse est indisponible. Vous pouvez répondre par écrit.");
+      }
+    } else {
+      setError("La voix n'est pas disponible dans ce navigateur. Répondez par écrit.");
+    }
+    beginListening(nextTurn.language);
+  }
+
+  async function start() {
+    setStatus("starting");
+    setError("");
+    try {
+      const created = await createInterview(language);
+      sessionId.current = created.id;
+      const result = await startInterview(created.id);
+      await playTurn(result.turn, result.progress.question_index);
+    } catch (cause) {
+      sessionId.current = null;
+      setError(
+        cause instanceof Error
+          ? `${cause.message} (l'entretien n'a pas démarré, vous pouvez réessayer)`
+          : "Impossible de démarrer l'entretien.",
+      );
+      setStatus("error");
+    }
+  }
+
+  async function sendPendingAnswer() {
+    if (!sessionId.current || !pendingAnswer.current) return;
+    setStatus("submitting");
+    setError("");
+    try {
+      const result = await submitAnswer(sessionId.current, pendingAnswer.current);
+      pendingAnswer.current = null;
+      await playTurn(result.turn, result.progress.question_index);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Envoi impossible. Réessayez.");
+      setStatus("error");
+    }
+  }
+
+  function confirmAnswer() {
+    if (!turn || !sessionId.current || !confirmedTranscript.trim() || status === "submitting") return;
+    stopListening();
+    pendingAnswer.current = {
+      event_id: crypto.randomUUID(),
+      question_id: turn.question_id,
+      transcript_raw: rawTranscript,
+      transcript_confirmed: confirmedTranscript.trim(),
+      input_method: inputMethod,
+      started_at: answerStartedAt.current,
+      completed_at: new Date().toISOString(),
+    };
+    void sendPendingAnswer();
+  }
+
+  async function finishInterview() {
+    stopListening();
+    pendingAnswer.current = null;
+    const id = sessionId.current;
+    sessionId.current = null;
+    setTurn(null);
+    setStatus("idle");
+    setNotice("Entretien arrêté. Vous pouvez en démarrer un nouveau.");
+    if (id) {
+      await endInterview(id).catch(() => undefined);
+    }
+  }
+
+  const busy = status === "starting" || status === "speaking" || status === "submitting";
+  const consentPending = consent === null || consent.processing !== "granted";
+
+  useEffect(() => {
+    setCapabilities(speechCapabilities(language));
+  }, [language]);
+
+  useEffect(() => {
+    void getConsent()
+      .then(setConsent)
+      .catch((cause: unknown) => {
+        setConsent(null);
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Impossible de charger l’avis de confidentialité. Connectez-vous puis rechargez la page.",
+        );
+      });
+  }, []);
+
+  async function acceptNotice() {
+    setError("");
+    try {
+      setConsent(await saveConsent("processing", "granted"));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Enregistrement du consentement impossible.");
+    }
+  }
+
+  async function decideRetention(decision: "granted" | "declined") {
+    try {
+      setConsent(await saveConsent("history_retention", decision));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Enregistrement impossible.");
+    }
+  }
+
+  if (!sessionId.current) {
+    return (
+      <div className="stack" style={{ marginTop: 20 }}>
+        <p className="notice">
+          {!capabilities
+            ? "Vérification des capacités du navigateur…"
+            : capabilities.recognition
+              ? "Reconnaissance vocale disponible."
+              : "Reconnaissance vocale indisponible : répondez par écrit."}{" "}
+          {capabilities &&
+            (capabilities.voice
+              ? "Les questions seront lues ? voix haute."
+              : "Aucune voix détectée : les questions seront affichées à l’écrit.")}
+        </p>
+        <p className="muted">
+          Certains navigateurs envoient l’audio de reconnaissance à un service distant. L’entretien est tour par
+          tour : la question suivante arrive après chaque réponse confirmée.
+        </p>
+        {consent && consent.processing !== "granted" && (
+          <div className="consent-box">
+            <strong>Avis de confidentialité</strong>
+            <div className="consent-text">{consent.notice_text}</div>
+            <button className="primary" onClick={() => void acceptNotice()}>
+              J’ai lu l’avis et j’accepte
+            </button>
+          </div>
+        )}
+        {consent?.processing === "granted" && consent.history_retention === null && (
+          <div className="consent-box">
+            <strong>Conserver l’historique ?</strong>
+            <p className="muted">
+              Vos réponses et rapports resteront consultables après l’entretien. Sinon, ils sont supprimés à la
+              fin.
+            </p>
+            <div className="row">
+              <button onClick={() => void decideRetention("granted")}>Conserver</button>
+              <button onClick={() => void decideRetention("declined")}>Ne pas conserver</button>
+            </div>
+          </div>
+        )}
+        <div className="row">
+          <button
+            className="primary"
+            onClick={() => void start()}
+            disabled={busy || consentPending}
+          >
+            {status === "starting" ? "Préparation…" : "Commencer l’entretien"}
+          </button>
+        </div>
+        {error && <p className="notice" role="status">{error}</p>}
+        {notice && <p className="success-note" role="status">{notice}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {turn && (
+        <div className="stack" style={{ marginTop: 20 }}>
+          <div>
+            <div className="row between">
+              <span className="muted">
+                Question {Math.min(questionIndex, 3)} sur 3
+              </span>
+              <span className={`status status-${status}`}>{STATUS_LABELS[status]}</span>
+            </div>
+            <div className="progress-track" aria-hidden="true">
+              <div
+                className="progress-fill"
+                style={{ width: `${Math.min(questionIndex, 3) * (100 / 3)}%` }}
+              />
+            </div>
+          </div>
+          <p className="question">{turn.text}</p>
+          {status !== "finished" && (
+            <>
+              <div>
+                <label className="transcript-label" htmlFor="transcript">
+                  Votre réponse
+                </label>
+                <p className="hint">Relisez et corrigez la transcription avant l’envoi.</p>
+                <textarea
+                  id="transcript"
+                  rows={7}
+                  value={confirmedTranscript}
+                  onChange={(event) => setConfirmedTranscript(event.target.value)}
+                  disabled={busy}
+                  placeholder={
+                    inputMethod === "speech"
+                      ? "La transcription apparaîtra ici…"
+                      : "Saisissez votre réponse ici…"
+                  }
+                />
+              </div>
+              <div className="actions">
+                {status === "listening" && (
+                  <button
+                    onClick={() => {
+                      stopListening();
+                      setStatus("reviewing");
+                    }}
+                  >
+                    Arrêter l’écoute
+                  </button>
+                )}
+                {(status === "reviewing" || status === "error") &&
+                  !pendingAnswer.current &&
+                  speechInputAvailable() && <button onClick={resumeListening}>Reprendre l’écoute</button>}
+                {status !== "listening" &&
+                  status !== "submitting" &&
+                  status !== "speaking" &&
+                  status !== "starting" && (
+                    <button
+                      onClick={() => {
+                        stopListening();
+                        setInputMethod("typed");
+                        setStatus("reviewing");
+                      }}
+                    >
+                      Saisir la réponse
+                    </button>
+                  )}
+                <button
+                  className="primary"
+                  onClick={confirmAnswer}
+                  disabled={busy || !confirmedTranscript.trim()}
+                >
+                  {status === "submitting" ? "Envoi…" : "Confirmer la réponse"}
+                </button>
+                {status === "error" && pendingAnswer.current && (
+                  <button onClick={() => void sendPendingAnswer()}>Réessayer l’envoi</button>
+                )}
+                <button onClick={() => void finishInterview()}>Terminer</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      {error && <p className="notice" role="status">{error}</p>}
+      {notice && <p className="success-note" role="status">{notice}</p>}
+    </>
+  );
+}

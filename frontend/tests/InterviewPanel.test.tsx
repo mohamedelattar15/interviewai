@@ -1,0 +1,88 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { InterviewPanel } from "@/features/interview/InterviewPanel";
+import * as api from "@/shared/api/interviews";
+import * as candidate from "@/shared/api/candidate";
+import * as voice from "@/shared/voice/browserVoice";
+
+const turn = {
+  turn_id: "turn-1",
+  question_id: "question-1",
+  kind: "question" as const,
+  text: "Parlez-moi d'un projet.",
+  language: "fr" as const,
+};
+
+function mockVoice(recognition: boolean, voiceAvailable: boolean) {
+  vi.spyOn(voice, "speechInputAvailable").mockReturnValue(recognition);
+  vi.spyOn(voice, "speechOutputAvailable").mockReturnValue(voiceAvailable);
+  vi.spyOn(voice, "hasVoice").mockReturnValue(voiceAvailable);
+  vi.spyOn(voice, "speak").mockResolvedValue(undefined);
+  vi.spyOn(voice, "createSpeechInput").mockReturnValue({ start: vi.fn(), stop: vi.fn() });
+}
+
+describe("InterviewPanel", () => {
+  beforeEach(() => {
+    vi.spyOn(candidate, "getConsent").mockResolvedValue({
+      notice_version: "v1",
+      notice_text: "Avis de test.",
+      processing: "granted",
+      history_retention: "granted",
+    });
+    vi.spyOn(candidate, "saveConsent").mockResolvedValue({
+      notice_version: "v1",
+      notice_text: "Avis de test.",
+      processing: "granted",
+      history_retention: "granted",
+    });
+    vi.spyOn(api, "createInterview").mockResolvedValue({ id: "interview-1" });
+    vi.spyOn(api, "startInterview").mockResolvedValue({
+      accepted: true,
+      interview_id: "interview-1",
+      status: "active",
+      turn,
+      progress: { question_index: 1, max_questions: 3 },
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it("explains the typed fallback when speech recognition is missing", async () => {
+    mockVoice(false, false);
+    render(<InterviewPanel language="fr" />);
+    expect(await screen.findByText(/Reconnaissance vocale indisponible/)).toBeInTheDocument();
+    expect(screen.getByText(/Aucune voix/)).toBeInTheDocument();
+  });
+
+  it("disables confirmation while submitting and reuses the event id on retry", async () => {
+    mockVoice(true, false);
+    const submit = vi
+      .spyOn(api, "submitAnswer")
+      .mockRejectedValueOnce(new Error("Envoi impossible."))
+      .mockResolvedValueOnce({
+        accepted: true,
+        interview_id: "interview-1",
+        status: "complete",
+        turn: { ...turn, kind: "closing", text: "Terminé." },
+        progress: { question_index: 3, max_questions: 3 },
+      });
+    const user = userEvent.setup();
+    render(<InterviewPanel language="fr" />);
+
+    await user.click(screen.getByRole("button", { name: /Commencer/ }));
+    const field = await screen.findByLabelText(/Votre r.ponse/);
+    await user.type(field, "Un projet test.");
+    await user.click(screen.getByRole("button", { name: /Confirmer la r.ponse/ }));
+
+    await screen.findByText("Envoi impossible.");
+    await user.click(screen.getByRole("button", { name: /essayer l.envoi/ }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+    expect(submit.mock.calls[0][1].event_id).toBe(submit.mock.calls[1][1].event_id);
+    expect(await screen.findByText("Terminé.")).toBeInTheDocument();
+  });
+});

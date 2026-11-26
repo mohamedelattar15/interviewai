@@ -1,0 +1,6 @@
+language: {language}
+question: {current_question}
+follow_ups_used: {follow_up_count} of {max_follow_ups}
+remaining_questions: {remaining}
+progress: {progress_summary}
+<data>{candidate_answer}</data>
