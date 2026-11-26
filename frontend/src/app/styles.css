@@ -184,6 +184,14 @@ textarea { resize: vertical; line-height: 1.55; }
   display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px;
   border: 1px solid var(--line); border-radius: 12px; background: #fbfdfc;
 }
+.field-frame {
+  border: 1px solid var(--line); border-radius: 12px; background: #fbfdfc;
+  padding: 4px 6px 4px 6px;
+}
+.field-frame:focus-within { border-color: var(--green); background: #fff; }
+.field-frame input, .field-frame textarea { border: 0; background: none; }
+.field-frame input:focus-visible, .field-frame textarea:focus-visible { outline: none; }
+.field-frame textarea { padding: 8px; }
 .skill-editor:focus-within { border-color: var(--green); background: #fff; }
 .skill-editor input {
   flex: 1; min-width: 0; padding: 6px 0; border: 0; background: none; font-size: 14px;

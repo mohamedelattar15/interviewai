@@ -124,24 +124,28 @@ export default function JobPage() {
           <div className="field-row">
             <div>
               <label htmlFor="title">Intitulé du poste</label>
-              <input
-                id="title"
-                required
-                maxLength={180}
-                placeholder="Développeur Full-Stack"
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-              />
+              <div className="field-frame">
+                <input
+                  id="title"
+                  required
+                  maxLength={180}
+                  placeholder="Développeur Full-Stack"
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                />
+              </div>
             </div>
             <div>
               <label htmlFor="company">Entreprise</label>
-              <input
-                id="company"
-                maxLength={180}
-                placeholder="Facultatif"
-                value={company}
-                onChange={(event) => setCompany(event.target.value)}
-              />
+              <div className="field-frame">
+                <input
+                  id="company"
+                  maxLength={180}
+                  placeholder="Facultatif"
+                  value={company}
+                  onChange={(event) => setCompany(event.target.value)}
+                />
+              </div>
             </div>
           </div>
           <label htmlFor="description">Description</label>
