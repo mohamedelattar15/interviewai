@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { CvImport } from "@/features/profile/CvImport";
 import {
+  CompletenessCard,
   EducationList,
   ExperienceList,
   HeadlineField,
@@ -188,6 +189,16 @@ export default function ProfilePage() {
           </form>
         </section>
       </div>
+
+      <section className="card">
+        <CompletenessCard
+          headline={headline}
+          skills={skills}
+          experiences={experiences}
+          educations={educations}
+          projects={projects}
+        />
+      </section>
 
       <section className="card">
         <div className="section-head">

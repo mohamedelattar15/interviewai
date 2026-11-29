@@ -21,7 +21,12 @@ from app.schemas.candidate import (
 )
 from app.services.consent import require_processing_consent
 from app.services.cv_extract import PdfUnreadable, extract_text
-from app.services.cv_profile import SCHEMA_VERSION, extract_profile
+from app.services.cv_profile import (
+    SCHEMA_VERSION,
+    extract_profile,
+    missing_details,
+    normalise_extraction,
+)
 from app.services.cv_scrub import scrub_identifiers
 from app.services.cv_storage import (
     InvalidUpload,
@@ -144,6 +149,7 @@ def extraction_response(extraction: CvExtraction) -> CvExtractionResponse:
         schema_version=extraction.schema_version,
         review_status=extraction.review_status,
         extracted=CvExtractionResult.model_validate(extraction.extracted_profile_json),
+        missing_details=missing_details(CvExtractionResult.model_validate(extraction.extracted_profile_json)),
         created_at=extraction.created_at,
     )
 
@@ -206,7 +212,9 @@ async def analyze_cv(db: AsyncSession, cv_id: UUID, user: User, language: str) -
         raise HTTPException(status_code=422, detail="CV_TEXT_UNAVAILABLE")
     name = user.email.split("@")[0] if user.email else None
     try:
-        extracted = await extract_profile(language, scrub_identifiers(text, name), user.id)
+        extracted = normalise_extraction(
+            await extract_profile(language, scrub_identifiers(text, name), user.id)
+        )
     except LLMError:
         document.status = "extraction_failed"
         await db.commit()

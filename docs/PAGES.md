@@ -63,6 +63,11 @@ Le cœur de l'application.
 - Statut visible : envoyé, analysé, texte illisible, analyse échouée.
 - Extraction par IA : titre, compétences, expériences, formations, projets et publications.
 - Aperçu du résultat marqué « non vérifié », puis bouton « Appliquer au profil ».
+- Doublons de compétences et d'expériences supprimés ; dates incomplètes signalées.
+- Liste « À compléter après application » : titre, compétences, dates, projets manquants.
+- **Assistant de rédaction** : reformulation d'un titre, résumé, expérience, projet ou compétence, proposée avant application, sans inventer de faits.
+- **Complétude du profil** : indicateur par section avec conseils, sans jugement de compétence.
+- Un CV scanné affiche un message explicite : l'OCR n'est pas pris en charge, la saisie manuelle reste possible.
 - Suppression du CV possible à tout moment.
 
 **Informations**

@@ -160,3 +160,27 @@ def test_scanned_cv_requires_manual_entry(monkeypatch) -> None:
         asyncio.run(cleanup(), loop_factory=asyncio.SelectorEventLoop)
         for leftover in Path(get_settings().cv_storage_dir).glob("*.pdf"):
             leftover.unlink(missing_ok=True)
+
+
+def test_extraction_deduplicates_and_flags_gaps(monkeypatch) -> None:
+    from app.schemas.candidate import CvExtractionResult
+    from app.services.cv_profile import missing_details, normalise_extraction
+
+    raw = CvExtractionResult(
+        headline="",
+        skills=["Python", "python", " SQL "],
+        experience=[
+            {"role": "Stage", "organization": "ACME", "years": "2024"},
+            {"role": "stage", "organization": "acme", "years": "2024"},
+            {"role": "Alternance", "organization": "Beta", "years": "depuis"},
+        ],
+        education=[{"degree": "Master", "years": ""}],
+        projects=[],
+    )
+    cleaned = normalise_extraction(raw)
+    assert cleaned.skills == ["Python", "SQL"]
+    assert len(cleaned.experience) == 2
+    assert cleaned.experience[1].years == ""
+    gaps = missing_details(cleaned)
+    assert "Titre professionnel absent" in gaps
+    assert any("dates" in gap for gap in gaps)

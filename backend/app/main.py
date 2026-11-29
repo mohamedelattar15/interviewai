@@ -107,7 +107,11 @@ async def handle_http_error(_: Request, exc: HTTPException) -> JSONResponse:
         "LLM_UNAVAILABLE": "L'intervieweur est momentanément indisponible. Réessayez.",
         "LLM_BAD_OUTPUT": "L'intervieweur n'a pas produit une réponse valide. Réessayez.",
         "INVALID_CV_FILE": "Le fichier CV est refusé : PDF de moins de 5 Mo attendu.",
-        "CV_TEXT_UNAVAILABLE": "Aucun texte lisible dans ce CV. Saisissez vos informations manuellement.",
+        "CV_TEXT_UNAVAILABLE": (
+            "Ce CV ne contient pas de texte exploitable (document scanné ou image). L'OCR n'est pas pris "
+            "en charge : saisissez votre parcours manuellement dans le profil, il sera utilisé pour "
+            "personnaliser l'entretien."
+        ),
         "RATE_LIMITED": "Trop de tentatives. Patientez une minute avant de r?essayer.",
         "DAILY_SESSION_LIMIT": "Limite quotidienne d'entretiens atteinte. Réessayez demain.",
         "SESSION_ANSWER_LIMIT": "Cette session a atteint son nombre maximal de réponses.",

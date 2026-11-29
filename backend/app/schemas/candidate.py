@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.workflows.state import Language
+
 Skill = str
 
 
@@ -139,7 +141,19 @@ class CvExtractionResponse(BaseModel):
     schema_version: str
     review_status: Literal["unverified", "confirmed"]
     extracted: CvExtractionResult
+    missing_details: list[str] = []
     created_at: datetime
+
+
+class WritingRequest(BaseModel):
+    field: Literal["headline", "experience", "project", "summary", "skill"]
+    context: str = Field(min_length=1, max_length=4000)
+    language: Language = "fr"
+
+
+class WritingSuggestion(BaseModel):
+    suggestion: str
+    rationale: str = ""
 
 
 class ConsentRequest(BaseModel):

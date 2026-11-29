@@ -18,6 +18,8 @@ from app.schemas.candidate import (
     JobDescriptionSummary,
     ProfileResponse,
     ProfileUpdate,
+    WritingRequest,
+    WritingSuggestion,
 )
 from app.services.candidate import (
     activate_job_description,
@@ -38,6 +40,7 @@ from app.services.candidate import (
 from app.services.consent import latest_decision, notice_text, notice_version, record_decision
 from app.services.deletion import delete_account
 from app.services.usage import usage_dashboard, usage_recent_requests, usage_summary
+from app.services.writing import suggest_writing
 from app.workflows.state import Language
 
 router = APIRouter(tags=["candidate context"])
@@ -227,3 +230,11 @@ async def my_usage_requests(
     days = max(0, min(days, 365))
     since = datetime.now(timezone.utc) - timedelta(days=days) if days else None
     return await usage_recent_requests(db, user.id, since, max(1, min(limit, 200)))
+
+
+@router.post("/profile/suggest", response_model=WritingSuggestion)
+async def suggest_profile_text(
+    payload: WritingRequest,
+    user: User = Depends(current_active_user),
+) -> WritingSuggestion:
+    return await suggest_writing(user.id, payload)

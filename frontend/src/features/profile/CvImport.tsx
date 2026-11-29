@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { deleteCv, uploadCv, type CvDocument, type CvExtraction } from "@/shared/api/candidate";
+import { deleteCv, suggestWriting, uploadCv, type CvDocument, type CvExtraction } from "@/shared/api/candidate";
 
 const STATUS: Record<CvDocument["status"], string> = {
   uploaded: "envoyé",
@@ -104,11 +104,95 @@ export function CvImport({
             {extraction.extracted.education.length} formation(s) ·{" "}
             {extraction.extracted.skills.length} compétence(s)
           </p>
+          {extraction.missing_details.length > 0 && (
+            <div className="notice">
+              <strong>À compléter après application :</strong>
+              <ul>
+                {extraction.missing_details.map((detail) => (
+                  <li key={detail}>{detail}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {extraction.review_status === "unverified" && (
             <button className="primary" type="button" onClick={() => void onApplied()}>
               Appliquer au profil
             </button>
           )}
+        </div>
+      )}
+
+      <WritingAssistant />
+    </div>
+  );
+}
+
+function WritingAssistant() {
+  const [field, setField] = useState<"headline" | "experience" | "project" | "summary" | "skill">("summary");
+  const [context, setContext] = useState("");
+  const [suggestion, setSuggestion] = useState("");
+  const [rationale, setRationale] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function ask() {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await suggestWriting({ field, context: context.trim(), language: "fr" });
+      setSuggestion(result.suggestion);
+      setRationale(result.rationale);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Suggestion impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack">
+      <h3 style={{ margin: 0 }}>Assistant de rédaction</h3>
+      <p className="item-meta">
+        Propose une reformulation à partir de votre texte. Aucune qualification, date ou compétence
+        n’est inventée.
+      </p>
+      <div className="field-row">
+        <div>
+          <label htmlFor="writing-field">Champ</label>
+          <div className="field-frame">
+            <select
+              id="writing-field"
+              value={field}
+              onChange={(event) => setField(event.target.value as typeof field)}
+            >
+              <option value="summary">Résumé professionnel</option>
+              <option value="headline">Titre professionnel</option>
+              <option value="experience">Résumé d’expérience</option>
+              <option value="project">Description de projet</option>
+              <option value="skill">Description de compétence</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <textarea
+        aria-label="Votre texte"
+        rows={4}
+        maxLength={4000}
+        placeholder="Collez votre texte actuel…"
+        value={context}
+        onChange={(event) => setContext(event.target.value)}
+      />
+      <button type="button" disabled={busy || context.trim().length < 5} onClick={() => void ask()}>
+        {busy ? "Rédaction…" : "Proposer une version"}
+      </button>
+      {error && <p className="notice" role="alert">{error}</p>}
+      {suggestion && (
+        <div className="success-note">
+          <p style={{ margin: 0 }}>{suggestion}</p>
+          {rationale && <p className="item-meta" style={{ margin: "6px 0 0" }}>{rationale}</p>}
+          <button type="button" onClick={() => void navigator.clipboard?.writeText(suggestion)}>
+            Copier
+          </button>
         </div>
       )}
     </div>

@@ -347,3 +347,60 @@ export function HeadlineField({
 }
 
 export { ProjectList } from "./ProjectList";
+
+
+export function CompletenessCard({
+  headline,
+  skills,
+  experiences,
+  educations,
+  projects,
+}: {
+  headline: string;
+  skills: string[];
+  experiences: ExperienceItem[];
+  educations: EducationItem[];
+  projects: ProjectItem[];
+}) {
+  const checks = [
+    { label: "Titre professionnel", done: headline.trim().length > 0, hint: "Ajoutez un titre ou votre statut." },
+    { label: "Compétences", done: skills.length >= 3, hint: "Ajoutez au moins trois compétences." },
+    { label: "Expériences", done: experiences.length > 0, hint: "Ajoutez un stage, un emploi ou un projet." },
+    { label: "Formations", done: educations.length > 0, hint: "Ajoutez votre diplôme ou votre formation." },
+    {
+      label: "Projets & publications",
+      done: projects.length > 0,
+      hint: "Ajoutez un projet académique ou une publication.",
+    },
+  ];
+  const done = checks.filter((check) => check.done).length;
+  const percent = Math.round((done / checks.length) * 100);
+
+  return (
+    <div className="stack">
+      <div className="row between">
+        <h2 style={{ margin: 0 }}>Complétude du profil</h2>
+        <span className="badge">{percent} %</span>
+      </div>
+      <div className="progress-track" aria-hidden="true">
+        <div className="progress-fill" style={{ width: `${percent}%` }} />
+      </div>
+      <ul className="list">
+        {checks.map((check) => (
+          <li key={check.label}>
+            <div className="row between">
+              <strong>
+                {check.done ? "✓" : "○"} {check.label}
+              </strong>
+            </div>
+            {!check.done && <span className="item-meta">{check.hint}</span>}
+          </li>
+        ))}
+      </ul>
+      <p className="privacy-note">
+        La complétude indique seulement si les sections sont renseignées ; elle ne mesure pas une
+        compétence professionnelle.
+      </p>
+    </div>
+  );
+}

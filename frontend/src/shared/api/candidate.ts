@@ -30,6 +30,7 @@ export interface CvExtraction {
   cv_document_id: string;
   schema_version: string;
   review_status: "unverified" | "confirmed";
+  missing_details: string[];
   extracted: {
     headline: string;
     education: { degree: string; field: string; institution: string; years: string }[];
@@ -185,4 +186,17 @@ export async function deleteJobDescription(id: string): Promise<void> {
     headers: { Origin: window.location.origin },
   });
   if (!response.ok) throw new Error("Suppression impossible.");
+}
+
+export interface WritingSuggestion {
+  suggestion: string;
+  rationale: string;
+}
+
+export function suggestWriting(input: {
+  field: "headline" | "experience" | "project" | "summary" | "skill";
+  context: string;
+  language: "en" | "fr" | "es" | "ar";
+}): Promise<WritingSuggestion> {
+  return request("/profile/suggest", { method: "POST", body: JSON.stringify(input) });
 }
