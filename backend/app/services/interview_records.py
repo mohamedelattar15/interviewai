@@ -123,6 +123,8 @@ async def session_evaluations(db: AsyncSession, interview_id: UUID, user_id: UUI
             rubric_version=row.rubric_version,
             status=row.status,
             dimensions=row.evidence_json.get("dimensions", []),
+            strengths=row.evidence_json.get("strengths", []),
+            weaknesses=row.evidence_json.get("weaknesses", []),
             limitations=row.evidence_json.get("limitations", []),
         )
         for row in rows

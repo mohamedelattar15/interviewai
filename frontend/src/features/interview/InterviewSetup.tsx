@@ -26,6 +26,9 @@ export function InterviewSetup({
   notice,
   hasProfileContext,
   jobsCount,
+  profileSummary,
+  activeJob,
+  language,
   interviewType,
   difficulty,
   maxQuestions,
@@ -45,6 +48,9 @@ export function InterviewSetup({
   notice: string;
   hasProfileContext: boolean | null;
   jobsCount: number;
+  profileSummary: string;
+  activeJob: string | null;
+  language: Language;
   interviewType: InterviewType;
   difficulty: Difficulty;
   maxQuestions: number;
@@ -72,12 +78,38 @@ export function InterviewSetup({
         Certains navigateurs envoient l’audio de reconnaissance à un service distant. L’entretien est
         tour par tour : la question suivante arrive après chaque réponse confirmée.
       </p>
-      {hasProfileContext === false || (hasProfileContext !== null && jobsCount === 0) ? (
-        <p className="notice">
-          Astuce : ajoutez votre CV et l’offre d’emploi visée dans{" "}
-          <Link href="/profile">Profil &amp; CV</Link> pour obtenir des questions ciblées.
-        </p>
-      ) : null}
+      <div className="recap">
+        <h3>Récapitulatif de préparation</h3>
+        <dl className="recap-list">
+          <div>
+            <dt>Offre visée</dt>
+            <dd>{activeJob ?? "Aucune offre active"}</dd>
+          </div>
+          <div>
+            <dt>Type</dt>
+            <dd>{TYPE_LABELS[interviewType]}</dd>
+          </div>
+          <div>
+            <dt>Niveau</dt>
+            <dd>{DIFFICULTY_LABELS[difficulty]}</dd>
+          </div>
+          <div>
+            <dt>Langue</dt>
+            <dd>{LANGUAGE_LABELS[language]}</dd>
+          </div>
+          <div>
+            <dt>Profil</dt>
+            <dd>{profileSummary ? `${profileSummary.slice(0, 140)}…` : "Profil vide"}</dd>
+          </div>
+        </dl>
+        {(hasProfileContext === false || jobsCount === 0) && (
+          <p className="notice">
+            Informations manquantes : {hasProfileContext === false ? "profil" : "offre"}. L’entretien reste
+            possible, mais les questions seront moins ciblées. Complétez-les dans{" "}
+            <Link href="/profile">Profil &amp; CV</Link> ou <Link href="/job">Offre</Link>.
+          </p>
+        )}
+      </div>
       {consent && consent.processing !== "granted" && (
         <div className="consent-box">
           <strong>Avis de confidentialité</strong>
@@ -156,6 +188,25 @@ export function InterviewSetup({
     </div>
   );
 }
+
+const TYPE_LABELS: Record<InterviewType, string> = {
+  technical: "Technique",
+  hr: "RH / motivation",
+  behavioral: "Comportemental",
+};
+
+const DIFFICULTY_LABELS: Record<Difficulty, string> = {
+  beginner: "Débutant",
+  intermediate: "Intermédiaire",
+  advanced: "Avancé",
+};
+
+const LANGUAGE_LABELS: Record<Language, string> = {
+  fr: "Français",
+  en: "English",
+  es: "Español",
+  ar: "العربية",
+};
 
 export const STATUS_LABELS: Record<InterviewStatus, string> = {
   idle: "Prêt",

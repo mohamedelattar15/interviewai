@@ -43,6 +43,7 @@ def test_prompt_builder_wraps_data_and_fails_on_missing_variable() -> None:
         language="fr",
         candidate_summary="CV",
         job_summary="Poste",
+        already_asked="none",
     )
     assert "<data>CV</data>" in prompt
     assert (
@@ -155,3 +156,48 @@ def test_every_supported_language_has_a_full_fallback_bank() -> None:
             questions = interview_graph.QUESTION_BANK[language][interview_type]
             assert len(questions) >= 8, (language, interview_type)
             assert len(set(questions)) == len(questions)
+
+
+def test_plan_prompt_receives_profile_offer_and_previous_questions(monkeypatch) -> None:
+    captured: dict[str, str] = {}
+
+    async def fake(system_prompt, user_prompt, schema, max_tokens, context=None):
+        captured["system"] = system_prompt
+        captured["user"] = user_prompt
+        return schema(questions=plan_of(2).questions), TokenUsage()
+
+    monkeypatch.setattr(interview_graph, "complete_json", fake)
+    state = {
+        **start_state(2),
+        "candidate_profile_snapshot": "Developpeuse Python, projet recettes",
+        "job_description_snapshot": "Stage IA, LangGraph",
+        "already_asked": "- Question d\u00e9j\u00e0 pos\u00e9e ?",
+    }
+    graph = interview_graph.build_graph(InMemorySaver())
+    run(graph.ainvoke(state, {"configurable": {"thread_id": "prompt-check"}}))
+    assert "Developpeuse Python" in captured["user"]
+    assert "Stage IA" in captured["user"]
+    assert "Question d\u00e9j\u00e0 pos\u00e9e" in captured["user"]
+    assert "already_asked" in captured["system"]
+
+
+def test_follow_up_prompt_includes_expected_concepts(monkeypatch) -> None:
+    captured: dict[str, str] = {}
+
+    async def fake(system_prompt, user_prompt, schema, max_tokens, context=None):
+        if schema is Plan:
+            question = (
+                plan_of(2).questions[0].model_copy(update={"expected_concepts": ["idempotence", "retry"]})
+            )
+            return Plan(questions=[question]), TokenUsage()
+        captured["user"] = user_prompt
+        return schema(action="follow_up", text="Pouvez-vous citer un exemple ?"), TokenUsage()
+
+    monkeypatch.setattr(interview_graph, "complete_json", fake)
+    graph = interview_graph.build_graph(InMemorySaver())
+    config = {"configurable": {"thread_id": "concept-check"}}
+    run(graph.ainvoke(start_state(2), config))
+    run(
+        graph.ainvoke(Command(resume={"event_id": "e1", "transcript_confirmed": "Une r\u00e9ponse."}), config)
+    )
+    assert "idempotence" in captured["user"]

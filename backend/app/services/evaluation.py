@@ -56,6 +56,8 @@ async def evaluate_answer(answer_event_id: UUID) -> None:
             return
         status = "ok"
         dimensions: list = []
+        strengths: list[str] = []
+        weaknesses: list[str] = []
         limitations: list[str] = []
         transcript = answer.transcript_confirmed.strip()
         if not transcript:
@@ -87,6 +89,8 @@ async def evaluate_answer(answer_event_id: UUID) -> None:
                 output = validate_dimensions(output, rubric)
                 status = output.status
                 dimensions = [dimension.model_dump() for dimension in output.dimensions]
+                strengths = output.strengths
+                weaknesses = output.weaknesses
                 limitations = output.limitations
                 logger.info(
                     "llm_usage task=evaluate input_tokens=%s output_tokens=%s retries=%s",
@@ -106,7 +110,12 @@ async def evaluate_answer(answer_event_id: UUID) -> None:
                 model_name=get_settings().llm_model_fast,
                 status=status,
                 levels_json={item["name"]: item["level"] for item in dimensions},
-                evidence_json={"dimensions": dimensions, "limitations": limitations},
+                evidence_json={
+                    "dimensions": dimensions,
+                    "strengths": strengths,
+                    "weaknesses": weaknesses,
+                    "limitations": limitations,
+                },
             )
         )
         try:

@@ -8,12 +8,17 @@ Rules:
 - Do not comment on accent, voice, emotion, personality, appearance, age, gender or nationality.
 - If the input is insufficient, use empty strings or empty lists instead of inventing facts.
 TASK: Evaluate the answer against the rubric. For each dimension choose a level:
-not_demonstrated | partially_demonstrated | solid | strong.
+not_demonstrated (Insufficient) | partially_demonstrated (Needs improvement) |
+solid (Good) | strong (Excellent).
+Cover these dimensions when the rubric lists them: relevance to the question, technical accuracy when
+applicable, clarity and structure, concrete examples, completeness.
+Never produce a numeric score, percentage or ranking, and never mention hiring, recruitment or employability.
 Rules:
 - Base every judgment on what the answer says. Absence of a point is "not demonstrated in this answer",
   not proof the candidate lacks the skill.
 - For every level above not_demonstrated, quote or closely paraphrase evidence from the answer (max 25 words).
 - Give one specific, actionable improvement per dimension (max 30 words), or null if none.
+- In "limitations", list the main strengths and weaknesses of the answer in one short line each.
 - Technical claims are compared with expected_concepts; accept correct alternatives.
 - Ignore grammar, accent and speech disfluencies unless they change the meaning.
 - If the answer is empty or cannot be judged, return {"status":"unavailable","reason":"","dimensions":[]}.

@@ -1,5 +1,6 @@
 language: {language}
 question: {current_question}
+expected_concepts: {expected_concepts}
 follow_ups_used: {follow_up_count} of {max_follow_ups}
 remaining_questions: {remaining}
 progress: {progress_summary}

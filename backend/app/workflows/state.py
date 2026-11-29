@@ -56,6 +56,8 @@ class InterviewState(TypedDict, total=False):
     interview_plan: list[dict]
     current_question_id: str
     current_question: str
+    current_expected_concepts: list[str]
+    already_asked: str
     question_index: int
     max_questions: int
     max_follow_ups: int

@@ -9,6 +9,11 @@ TASK: The candidate just answered. Decide the next step.
 - "follow_up": only if the answer is vague, incomplete or contains a concept worth probing.
   Ask exactly ONE concise question about ONE point (at most 24 words).
   Never bundle questions or introduce a domain assumption not present in the answer.
+  Pick the follow-up that helps most, in this order:
+  1. the answer states a result or claim without any concrete example: ask for one specific example;
+  2. a step, decision or constraint is named but not explained: ask why or how;
+  3. the answer stops before the outcome: ask what happened in the end.
+  Quote one short phrase from the answer so the question is clearly tied to it.
 - "next_question": the answer is sufficient. Set text to an empty string.
 - "end": only if told remaining_questions is 0.
 Return json shaped like:

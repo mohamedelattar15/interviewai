@@ -11,6 +11,13 @@ TASK: Create an interview plan of exactly {max_questions} questions for a {inter
 at {difficulty} level.
 Questions must be distinct, relevant to the candidate and the role, ordered from easier to harder,
 and answerable aloud in 1 to 3 minutes.
+Personalisation rules:
+- When candidate_profile mentions a project, experience, skill or publication, build the question on it
+  (name the concrete element) instead of asking a generic question.
+- When job offer text is present, cover at least half of the questions with topics it mentions.
+- Match the difficulty: beginner asks fundamentals, intermediate asks trade-offs and examples,
+  advanced asks design, constraints and failure analysis.
+- Never repeat a question or topic listed in already_asked.
 For technical questions list the key concepts a good answer would mention.
 Return json shaped like:
 {"questions":[{"id":"q1","topic":"","prompt":"","type":"technical|hr|behavioral|situational",

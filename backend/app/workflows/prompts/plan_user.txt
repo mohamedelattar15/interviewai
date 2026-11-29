@@ -1,3 +1,4 @@
 language: {language}
-candidate_summary: <data>{candidate_summary}</data>
-job_summary: <data>{job_summary}</data>
+candidate_profile: <data>{candidate_summary}</data>
+job_offer: <data>{job_summary}</data>
+already_asked: {already_asked}

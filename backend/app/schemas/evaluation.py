@@ -14,10 +14,20 @@ class DimensionEvaluation(BaseModel):
     improvement: str | None = Field(default=None, max_length=300)
 
 
+LEVEL_LABELS = {
+    "strong": "Excellent",
+    "solid": "Good",
+    "partially_demonstrated": "Needs improvement",
+    "not_demonstrated": "Insufficient",
+}
+
+
 class EvaluationOutput(BaseModel):
     status: Literal["ok", "unavailable"]
     reason: str = Field(default="", max_length=200)
     dimensions: list[DimensionEvaluation] = Field(default_factory=list, max_length=8)
+    strengths: list[str] = Field(default_factory=list, max_length=5)
+    weaknesses: list[str] = Field(default_factory=list, max_length=5)
     limitations: list[str] = Field(default_factory=list, max_length=5)
 
     @model_validator(mode="after")

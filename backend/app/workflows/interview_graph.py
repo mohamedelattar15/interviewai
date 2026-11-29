@@ -182,6 +182,7 @@ async def plan_questions(state: InterviewState) -> Plan:
         "language": state["language"],
         "candidate_summary": state.get("candidate_profile_snapshot") or "No profile provided.",
         "job_summary": state.get("job_description_snapshot") or "No job description provided.",
+        "already_asked": state.get("already_asked") or "none",
     }
     plan, usage = await complete_json(
         build_prompt("plan_system", **variables),
@@ -239,6 +240,7 @@ def build_graph(checkpointer: BaseCheckpointSaver):
         return {
             "current_question_id": turn.question_id,
             "current_question": turn.text,
+            "current_expected_concepts": planned.get("expected_concepts") or [],
             "current_turn": turn.model_dump(),
             "follow_up_count": 0,
             "status": "active",
@@ -282,6 +284,7 @@ def build_graph(checkpointer: BaseCheckpointSaver):
             "follow_up_count": state["follow_up_count"],
             "max_follow_ups": state["max_follow_ups"],
             "remaining": remaining,
+            "expected_concepts": ", ".join(state.get("current_expected_concepts") or []) or "n/a",
             "progress_summary": state.get("progress_summary") or "No previous answers.",
             "candidate_answer": state["candidate_answer"],
         }

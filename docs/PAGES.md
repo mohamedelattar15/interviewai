@@ -36,7 +36,7 @@ Le cœur de l'application.
 - Détection des capacités du navigateur : reconnaissance vocale et voix de synthèse.
 - Avis de confidentialité à accepter avant le premier entretien.
 - Choix sur la **conservation de l'historique** : conserver ou supprimer à la fin.
-- Astuce affichée si le profil ou l'offre sont incomplets.
+- **Récapitulatif de préparation** : offre active, type, niveau, langue et profil disponible, avec les informations manquantes signalées sans bloquer le démarrage.
 
 **Déroulé**
 - La question est lue à voix haute, puis le micro s'ouvre automatiquement.
@@ -44,7 +44,10 @@ Le cœur de l'application.
 - Transcription éditable avant confirmation ; repli en saisie écrite si la voix est indisponible.
 - Boutons : arrêter l'écoute, reprendre l'écoute, saisir la réponse, confirmer, réessayer l'envoi, terminer.
 - Le même `event_id` est réutilisé en cas de nouvel essai : aucune réponse en double.
-- Une relance maximum par question, imposée par le code.
+- Une relance maximum par question, imposée par le code ; la relance vise un exemple concret, une justification ou le résultat manquant.
+- Indicateur « Micro ouvert — parlez » pendant l'écoute.
+- Confirmation avant de terminer si une réponse n'est pas envoyée.
+- Bouton « Continuer par écrit » proposé après un refus de microphone.
 
 **Reprise**
 - Un entretien en cours se reprend depuis l'historique via `/?resume=<id>`.

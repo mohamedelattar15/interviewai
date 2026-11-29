@@ -156,6 +156,18 @@ async def create_interview(
     )
 
 
+async def previously_asked(db: AsyncSession, user_id: UUID) -> str:
+    rows = await db.scalars(
+        select(InterviewQuestion.prompt)
+        .join(InterviewSession, InterviewSession.id == InterviewQuestion.session_id)
+        .where(InterviewSession.user_id == user_id)
+        .order_by(InterviewQuestion.id.desc())
+        .limit(30)
+    )
+    prompts = [prompt.strip() for prompt in rows if prompt and prompt.strip()]
+    return "\n".join(f"- {prompt[:160]}" for prompt in prompts) or "none"
+
+
 async def initial_state(
     db: AsyncSession,
     interview: InterviewSession,
@@ -176,6 +188,7 @@ async def initial_state(
         "max_follow_ups": 1,
         "follow_up_count": 0,
         "progress_summary": "",
+        "already_asked": await previously_asked(db, user_id),
         "usage": [],
     }
 

@@ -56,6 +56,8 @@ export function InterviewPanel({
   const [jobs, setJobs] = useState<JobDescriptionSummary[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string>("");
   const [hasProfileContext, setHasProfileContext] = useState<boolean | null>(null);
+  const [profileSummary, setProfileSummary] = useState("");
+  const [activeJob, setActiveJob] = useState<string | null>(null);
   const [finishedSessionId, setFinishedSessionId] = useState<string | null>(null);
   const [rawTranscript, setRawTranscript] = useState("");
   const [confirmedTranscript, setConfirmedTranscript] = useState("");
@@ -205,6 +207,13 @@ export function InterviewPanel({
   }
 
   async function finishInterview() {
+    const hasWork = Boolean(confirmedTranscript.trim()) || status === "listening";
+    if (
+      hasWork &&
+      !window.confirm("Terminer l’entretien ? La réponse en cours ne sera pas envoyée.")
+    ) {
+      return;
+    }
     stopListening();
     pendingAnswer.current = null;
     const id = sessionId.current;
@@ -240,11 +249,18 @@ export function InterviewPanel({
         setConsent(loaded);
         return Promise.all([
           listJobDescriptions()
-            .then(setJobs)
+            .then((list) => {
+              setJobs(list);
+              const active = list.find((job) => job.is_active) ?? list[0];
+              setActiveJob(active ? `${active.title}${active.company ? ` — ${active.company}` : ""}` : null);
+            })
             .catch(() => undefined),
           getProfile()
             .then((profile) => {
               setHasProfileContext(Boolean(profile.headline || profile.skills.length > 0));
+              setProfileSummary(
+                [profile.headline, profile.skills.slice(0, 6).join(", ")].filter(Boolean).join(" · "),
+              );
             })
             .catch(() => undefined),
         ]);
@@ -287,6 +303,9 @@ export function InterviewPanel({
         notice={notice}
         hasProfileContext={hasProfileContext}
         jobsCount={jobs.length}
+        profileSummary={profileSummary}
+        activeJob={activeJob}
+        language={language}
         interviewType={interviewType}
         difficulty={difficulty}
         maxQuestions={maxQuestions}

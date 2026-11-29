@@ -46,7 +46,14 @@ export function InterviewSessionView({
           <div>
             <div className="row between">
               <span className="muted">Question {Math.min(questionIndex, 3)} sur 3</span>
-              <span className={`status status-${status}`}>{STATUS_LABELS[status]}</span>
+              {status === "listening" ? (
+                <span className="listening-pill">
+                  <span className="listening-dot" aria-hidden="true" />
+                  Micro ouvert ? parlez
+                </span>
+              ) : (
+                <span className={`status status-${status}`}>{STATUS_LABELS[status]}</span>
+              )}
             </div>
             <div className="progress-track" aria-hidden="true">
               <div className="progress-fill" style={{ width: `${Math.min(questionIndex, 3) * (100 / 3)}%` }} />
@@ -89,6 +96,9 @@ export function InterviewSessionView({
                   <button onClick={onRetryPending}>Réessayer l’envoi</button>
                 )}
                 <button onClick={onFinish}>Terminer</button>
+                {error && /micro|accès|refus/i.test(error) && (
+                  <button onClick={onSwitchToTyping}>Continuer par écrit</button>
+                )}
               </div>
             </>
           )}

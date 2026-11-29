@@ -92,6 +92,8 @@ class EvaluationSummary(BaseModel):
     rubric_version: str
     status: str
     dimensions: list[dict]
+    strengths: list[str] = []
+    weaknesses: list[str] = []
     limitations: list[str]
 
 
