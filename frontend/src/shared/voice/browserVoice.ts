@@ -131,8 +131,13 @@ export function createSpeechInput(
   recognition.onerror = (event) => {
     if (event.error === "no-speech" || event.error === "aborted") return;
     if (event.error === "network") {
+      // Chrome reports a transient network error when the remote recognizer
+      // cannot be reached; retry a few times before giving up.
       networkFailures += 1;
-      if (networkFailures < 2) return;
+      if (networkFailures < 3) {
+        restartPending = true;
+        return;
+      }
     }
     shouldListen = false;
     const errors: Record<string, string> = {
@@ -147,7 +152,9 @@ export function createSpeechInput(
     running = false;
     if (restartPending) {
       restartPending = false;
-      launch();
+      window.setTimeout(() => {
+        if (shouldListen) launch();
+      }, 400);
       return;
     }
     if (shouldListen) window.setTimeout(() => {
