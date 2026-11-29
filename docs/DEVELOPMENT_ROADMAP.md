@@ -141,6 +141,8 @@ Personal dashboard (29 November 2026): `/dashboard` shows the signed-in user's o
 
 Dashboard layout (29 November 2026): the page scrolls natively again (the scrollbar is no longer hidden), the header is sticky, the container uses up to 1400 px, the three charts share a responsive grid, and a recent-requests table is fed by `GET /usage/requests?days=N&limit=M`.
 
+UI harmonisation (29 November 2026): every page now shares the dashboard's container scale (1180 px standard, 520/880 px for auth and job forms, 1400 px for the dashboard), the same card rhythm and a common page-title block. The history list uses a responsive card grid.
+
 Consent status (24 November 2026): the notice is a versioned file (`backend/app/core/privacy_notice.txt`, DRAFT pending legal review) whose hash is the notice version. `GET`/`POST /consent` record the decision per purpose. Creating an interview or uploading a CV is blocked with `CONSENT_REQUIRED` until processing consent is granted for the current version; a new notice version requires consent again. Declining history retention deletes answer events, questions and checkpoints when the session completes. The interview screen shows the notice and the retention choice.
 
 Logging and security status (24 November 2026): logs are JSON lines with a request id (`X-Request-ID` header); keys matching password, secret, token, key, cookie, transcript, prompt or CV, and `sk-` values, are redacted, and long values are truncated. Security tests enumerate every user-owned route and require authentication, verify cross-user reads return 404 and that responses contain no password hash, provider name or key. A log filter that inspects third-party records is not implemented.

@@ -95,7 +95,7 @@ export default function JobPage() {
   return (
     <div className="container">
       <section className="card">
-        <div className="interview-head">
+        <div className="page-title">
           <div>
             <p className="eyebrow">Poste visé</p>
             <h1>L’offre d’emploi</h1>

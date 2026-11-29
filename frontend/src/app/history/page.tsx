@@ -70,7 +70,7 @@ export default function HistoryPage() {
             Aucun entretien pour le moment.
           </p>
         )}
-        <ul className="list" style={{ marginTop: 16 }}>
+        <ul className="list history-list">
           {interviews.map((interview) => (
             <li key={interview.id}>
               <button onClick={() => void open(interview.id)}>

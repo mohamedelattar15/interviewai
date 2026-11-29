@@ -24,7 +24,7 @@ export default function HomePage() {
 
       <section className="card">
 
-        <div className="interview-head">
+        <div className="page-title">
 
           <div>
 
