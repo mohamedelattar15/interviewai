@@ -12,17 +12,71 @@ from app.workflows.state import DecisionOutput, InterviewerTurn, InterviewState,
 
 PROMPT_VERSION = "plan-decide-v1"
 
-QUESTION_BANK: dict[str, list[str]] = {
-    "en": [
-        "Tell me about a project you are proud of.",
-        "How do you investigate a difficult technical problem?",
-        "Describe a time you had to adapt to a change.",
-    ],
-    "fr": [
-        "Parlez-moi d'un projet dont vous êtes fier ou fière.",
-        "Comment enquêtez-vous sur un problème technique difficile ?",
-        "Décrivez une situation où vous avez dû vous adapter à un changement.",
-    ],
+QUESTION_BANK: dict[str, dict[str, list[str]]] = {
+    "en": {
+        "technical": [
+            "Tell me about a project you are proud of.",
+            "How do you investigate a difficult technical problem?",
+            "Describe a time you had to adapt to a change.",
+            "Which technical trade-off did you make recently, and why?",
+            "How do you make sure your work is reliable?",
+            "What have you learned from a mistake in a project?",
+            "How do you keep your skills up to date?",
+            "Describe a design decision you would make differently today.",
+        ],
+        "hr": [
+            "Tell me about yourself in a few sentences.",
+            "Why are you interested in this role?",
+            "What motivates you day to day?",
+            "How do you handle feedback you disagree with?",
+            "What are you looking for in your next team?",
+            "Where do you want to grow in the next two years?",
+            "How do you organise your work when priorities change?",
+            "What would make you leave a job?",
+        ],
+        "behavioral": [
+            "Describe a time you handled a conflict in a team.",
+            "Tell me about a deadline you nearly missed.",
+            "Give an example of a decision you took with little information.",
+            "Describe a moment when you had to convince someone.",
+            "Tell me about a project that failed and what you learned.",
+            "Describe a time you helped a colleague under pressure.",
+            "Give an example of a goal you set and reached.",
+            "Describe a situation where you had to say no.",
+        ],
+    },
+    "fr": {
+        "technical": [
+            "Parlez-moi d'un projet dont vous êtes fier ou fière.",
+            "Comment enquêtez-vous sur un problème technique difficile ?",
+            "Décrivez une situation où vous avez dû vous adapter à un changement.",
+            "Quel compromis technique avez-vous fait récemment, et pourquoi ?",
+            "Comment vous assurez-vous que votre travail est fiable ?",
+            "Qu'avez-vous appris d'une erreur dans un projet ?",
+            "Comment maintenez-vous vos compétences à jour ?",
+            "Quelle décision de conception prendriez-vous autrement aujourd'hui ?",
+        ],
+        "hr": [
+            "Présentez-vous en quelques phrases.",
+            "Pourquoi ce poste vous intéresse-t-il ?",
+            "Qu'est-ce qui vous motive au quotidien ?",
+            "Comment réagissez-vous à un retour avec lequel vous n'êtes pas d'accord ?",
+            "Que recherchez-vous dans votre prochaine équipe ?",
+            "Comment souhaitez-vous évoluer dans les deux prochaines années ?",
+            "Comment organisez-vous votre travail quand les priorités changent ?",
+            "Qu'est-ce qui vous ferait quitter un poste ?",
+        ],
+        "behavioral": [
+            "Décrivez une situation où vous avez géré un conflit dans une équipe.",
+            "Parlez-moi d'une échéance que vous avez failli manquer.",
+            "Donnez un exemple de décision prise avec peu d'informations.",
+            "Décrivez un moment où vous avez dû convaincre quelqu'un.",
+            "Parlez-moi d'un projet qui a échoué et de ce que vous en avez appris.",
+            "Décrivez une fois où vous avez aidé un collègue sous pression.",
+            "Donnez un exemple d'objectif fixé et atteint.",
+            "Décrivez une situation où vous avez dû refuser.",
+        ],
+    },
 }
 
 CLOSING = {
@@ -81,7 +135,8 @@ async def plan_questions(state: InterviewState) -> Plan:
         topics.add(key)
         unique.append(question.model_dump())
     if len(unique) < state["max_questions"]:
-        for text in QUESTION_BANK[state["language"]]:
+        bank = QUESTION_BANK[state["language"]]
+        for text in bank.get(state["interview_type"], bank["technical"]):
             if len(unique) >= state["max_questions"]:
                 break
             unique.append(

@@ -133,3 +133,17 @@ def test_resume_continues_on_the_same_thread(monkeypatch) -> None:
     state = run(graph.aget_state(config))
     assert state.values["question_index"] == 1
     assert state.next == ("wait_for_answer",)
+
+
+def test_fallback_questions_match_the_interview_type(monkeypatch) -> None:
+    async def fake(system_prompt, user_prompt, schema, max_tokens, context=None):
+        return schema(questions=plan_of(1).questions), TokenUsage()
+
+    monkeypatch.setattr(interview_graph, "complete_json", fake)
+    state = {**start_state(3), "interview_type": "behavioral"}
+    graph = interview_graph.build_graph(InMemorySaver())
+    values = run(graph.ainvoke(state, {"configurable": {"thread_id": "type-bank"}}))
+    prompts = [question["prompt"] for question in values["interview_plan"]]
+    assert len(prompts) == 3
+    assert any("conflit" in prompt for prompt in prompts)
+    assert not any("compromis technique" in prompt for prompt in prompts)
