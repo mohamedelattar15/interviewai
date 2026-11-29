@@ -265,3 +265,14 @@ textarea { resize: vertical; line-height: 1.55; }
 .legend { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: middle; }
 .legend-input { background: #15705a; }
 .legend-output { background: #9cc9b9; }
+
+/* KPI list used by the usage dashboard */
+.kpi-list { display: grid; gap: 12px; margin: 16px 0 0; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.kpi-row {
+  display: grid; gap: 2px; padding: 14px; border: 1px solid var(--line);
+  border-radius: 12px; background: #fbfdfc;
+}
+.kpi-row dt { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.kpi-row dd { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+.kpi-row .item-meta { margin: 0; }
+.container.wide { width: min(100%, 1100px); }

@@ -95,7 +95,7 @@ export default function DashboardPage() {
   }));
 
   return (
-    <div className="container">
+    <div className="container wide">
       <section className="card">
         <div className="interview-head">
           <div>
@@ -127,40 +127,42 @@ export default function DashboardPage() {
 
       {data && (
         <>
-          <section className="stats">
-            <div className="stat">
-              <div className="stat-label">Requêtes</div>
-              <div className="stat-value">{formatNumber(totals?.requests ?? 0)}</div>
-              <p className="item-meta">Appels envoyés au fournisseur</p>
-            </div>
-            <div className="stat">
-              <div className="stat-label">Tokens</div>
-              <div className="stat-value">
-                {formatNumber((totals?.input_tokens ?? 0) + (totals?.output_tokens ?? 0))}
+          <section className="card">
+            <h2>Indicateurs</h2>
+            <dl className="kpi-list">
+              <div className="kpi-row">
+                <dt>Requêtes</dt>
+                <dd>{formatNumber(totals?.requests ?? 0)}</dd>
+                <span className="item-meta">Appels envoyés au fournisseur</span>
               </div>
-              <p className="item-meta">
-                {formatNumber(totals?.input_tokens ?? 0)} entrée · {formatNumber(totals?.output_tokens ?? 0)} sortie
-              </p>
-            </div>
-            <div className="stat">
-              <div className="stat-label">Coût estimé</div>
-              <div className="stat-value">{formatCost(totals?.estimated_cost ?? 0)}</div>
-              <p className="item-meta">Grille {data.price_schedule_version} — estimation</p>
-            </div>
-            <div className="stat">
-              <div className="stat-label">Latence moyenne</div>
-              <div className="stat-value">
-                {totals?.average_latency_ms === null || totals?.average_latency_ms === undefined
-                  ? "—"
-                  : `${formatNumber(totals.average_latency_ms)} ms`}
+              <div className="kpi-row">
+                <dt>Tokens</dt>
+                <dd>{formatNumber((totals?.input_tokens ?? 0) + (totals?.output_tokens ?? 0))}</dd>
+                <span className="item-meta">
+                  {formatNumber(totals?.input_tokens ?? 0)} entrée ·{" "}
+                  {formatNumber(totals?.output_tokens ?? 0)} sortie
+                </span>
               </div>
-              <p className="item-meta">Mesurée quand le fournisseur répond</p>
-            </div>
-            <div className="stat">
-              <div className="stat-label">Taux de succès</div>
-              <div className="stat-value">{formatPercent(totals?.success_rate ?? null)}</div>
-              <p className="item-meta">{formatNumber(totals?.failures ?? 0)} échec(s)</p>
-            </div>
+              <div className="kpi-row">
+                <dt>Coût estimé</dt>
+                <dd>{formatCost(totals?.estimated_cost ?? 0)}</dd>
+                <span className="item-meta">Grille {data.price_schedule_version} — estimation</span>
+              </div>
+              <div className="kpi-row">
+                <dt>Latence moyenne</dt>
+                <dd>
+                  {totals?.average_latency_ms === null || totals?.average_latency_ms === undefined
+                    ? "—"
+                    : `${formatNumber(totals.average_latency_ms)} ms`}
+                </dd>
+                <span className="item-meta">Mesurée quand le fournisseur répond</span>
+              </div>
+              <div className="kpi-row">
+                <dt>Taux de succès</dt>
+                <dd>{formatPercent(totals?.success_rate ?? null)}</dd>
+                <span className="item-meta">{formatNumber(totals?.failures ?? 0)} échec(s)</span>
+              </div>
+            </dl>
           </section>
 
           {series.length === 0 ? (
