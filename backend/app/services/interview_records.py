@@ -9,6 +9,7 @@ from app.schemas.interview import (
     EvaluationSummary,
     InterviewDetail,
     InterviewSummary,
+    Progress,
     ReportResponse,
     StoredAnswer,
 )
@@ -51,7 +52,9 @@ async def list_interviews(db: AsyncSession, user_id: UUID) -> list[InterviewSumm
     return [summary(interview) for interview in rows]
 
 
-async def interview_detail(db: AsyncSession, interview_id: UUID, user_id: UUID) -> InterviewDetail:
+async def interview_detail(
+    db: AsyncSession, interview_id: UUID, user_id: UUID, graph=None
+) -> InterviewDetail:
     interview = await owned_interview(db, interview_id, user_id)
     questions = await db.scalars(
         select(InterviewQuestion)
@@ -61,7 +64,20 @@ async def interview_detail(db: AsyncSession, interview_id: UUID, user_id: UUID) 
     answers = await db.scalars(
         select(AnswerEvent).where(AnswerEvent.session_id == interview.id).order_by(AnswerEvent.created_at)
     )
+    current_turn = None
+    progress = None
+    if graph is not None and interview.status == "active":
+        snapshot = await graph.aget_state({"configurable": {"thread_id": str(interview.thread_id)}})
+        values = snapshot.values or {}
+        if values.get("current_turn"):
+            current_turn = InterviewerTurn.model_validate(values["current_turn"])
+            progress = Progress(
+                question_index=min(values.get("question_index", 0) + 1, interview.max_questions),
+                max_questions=interview.max_questions,
+            )
     return InterviewDetail(
+        current_turn=current_turn,
+        progress=progress,
         **summary(interview).model_dump(),
         turns=[
             InterviewerTurn(

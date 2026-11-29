@@ -92,6 +92,12 @@ export default function HistoryPage() {
         <section className="card">
           <p className="eyebrow">Détail</p>
           <h2>Questions et réponses</h2>
+          {selected.status === "active" && selected.current_turn && (
+            <p className="notice">
+              Cet entretien est en cours.{" "}
+              <Link href={`/?resume=${selected.id}`}>Reprendre là où vous l’avez laissé →</Link>
+            </p>
+          )}
           {report && (
             <div className="stack" style={{ marginBottom: 20 }}>
               <h3>Rapport de pratique</h3>

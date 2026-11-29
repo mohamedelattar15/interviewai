@@ -95,6 +95,8 @@ export interface InterviewSummary {
 
 export interface InterviewDetail extends InterviewSummary {
   turns: InterviewTurn[];
+  current_turn: InterviewTurn | null;
+  progress: { question_index: number; max_questions: number } | null;
   answers: {
     question_id: string;
     transcript_confirmed: string;

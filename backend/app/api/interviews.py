@@ -46,10 +46,11 @@ async def list_owned(
 @router.get("/{interview_id}", response_model=InterviewDetail)
 async def detail(
     interview_id: UUID,
+    request: Request,
     db: AsyncSession = Depends(get_fresh_async_session),
     user: User = Depends(current_active_user),
 ) -> InterviewDetail:
-    return await interview_detail(db, interview_id, user.id)
+    return await interview_detail(db, interview_id, user.id, request.app.state.graph)
 
 
 @router.post("", response_model=CreateInterviewResponse)

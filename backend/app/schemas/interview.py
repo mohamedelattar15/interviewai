@@ -76,6 +76,8 @@ class InterviewSummary(BaseModel):
 class InterviewDetail(InterviewSummary):
     turns: list[InterviewerTurn]
     answers: list["StoredAnswer"]
+    current_turn: InterviewerTurn | None = None
+    progress: Progress | None = None
 
 
 class StoredAnswer(BaseModel):

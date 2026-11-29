@@ -47,7 +47,13 @@ const STATUS_LABELS: Record<Status, string> = {
   finished: "Entretien terminé",
 };
 
-export function InterviewPanel({ language }: { language: Language }) {
+export function InterviewPanel({
+  language,
+  resume,
+}: {
+  language: Language;
+  resume?: { interviewId: string; turn: InterviewTurn; questionIndex: number } | null;
+}) {
   const [status, setStatus] = useState<Status>("idle");
   const [turn, setTurn] = useState<InterviewTurn | null>(null);
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -220,6 +226,14 @@ export function InterviewPanel({ language }: { language: Language }) {
 
   const busy = status === "starting" || status === "speaking" || status === "submitting";
   const consentPending = consent === null || consent.processing !== "granted";
+
+  useEffect(() => {
+    if (!resume) return;
+    sessionId.current = resume.interviewId;
+    void playTurn(resume.turn, resume.questionIndex);
+    // Resume only once, for the payload provided on the first render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const updateCapabilities = () => setCapabilities(speechCapabilities(language));
