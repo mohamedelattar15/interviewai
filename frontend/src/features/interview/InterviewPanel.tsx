@@ -2,6 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+
+import { InterviewSessionView } from "./InterviewSessionView";
+import { STATUS_LABELS } from "./InterviewSetup";
+import { InterviewSetup } from "./InterviewSetup";
 import {
   getConsent,
   getProfile,
@@ -35,17 +39,6 @@ import {
 
 type Status = "idle" | "starting" | "speaking" | "listening" | "reviewing" | "submitting" | "error" | "finished";
 type PendingAnswer = Parameters<typeof submitAnswer>[1];
-
-const STATUS_LABELS: Record<Status, string> = {
-  idle: "Prêt",
-  starting: "Préparation",
-  speaking: "Question lue à voix haute",
-  listening: "À vous de répondre",
-  reviewing: "Relisez votre réponse",
-  submitting: "Envoi en cours",
-  error: "Action requise",
-  finished: "Entretien terminé",
-};
 
 export function InterviewPanel({
   language,
@@ -282,241 +275,50 @@ export function InterviewPanel({
       setError(cause instanceof Error ? cause.message : "Enregistrement impossible.");
     }
   }
-
   if (!sessionId.current) {
     return (
-      <div className="stack" style={{ marginTop: 20 }}>
-        <p className="notice">
-          {!capabilities
-            ? "Vérification des capacités du navigateur…"
-            : capabilities.recognition
-              ? "Reconnaissance vocale disponible."
-              : "Reconnaissance vocale indisponible : répondez par écrit."}{" "}
-          {capabilities &&
-            (capabilities.voice
-              ? "Les questions seront lues à voix haute."
-              : "Aucune voix détectée : les questions seront affichées à l’écrit.")}
-        </p>
-        <p className="muted">
-          Certains navigateurs envoient l’audio de reconnaissance à un service distant. L’entretien est tour par
-          tour : la question suivante arrive après chaque réponse confirmée.
-        </p>
-        {hasProfileContext === false || (hasProfileContext !== null && jobs.length === 0) ? (
-          <p className="notice">
-            Astuce : ajoutez votre CV et l’offre d’emploi visée dans{" "}
-            <Link href="/profile">Profil &amp; CV</Link> pour obtenir des questions ciblées.
-          </p>
-        ) : null}
-        {consent && consent.processing !== "granted" && (
-          <div className="consent-box">
-            <strong>Avis de confidentialité</strong>
-            <div className="consent-text">{consent.notice_text}</div>
-            <button className="primary" onClick={() => void acceptNotice()}>
-              J’ai lu l’avis et j’accepte
-            </button>
-          </div>
-        )}
-        {consent?.processing === "granted" && consent.history_retention === null && (
-          <div className="consent-box">
-            <strong>Conserver l’historique ?</strong>
-            <p className="muted">
-              Vos réponses et rapports resteront consultables après l’entretien. Sinon, ils sont supprimés à la
-              fin.
-            </p>
-            <div className="row">
-              <button onClick={() => void decideRetention("granted")}>Conserver</button>
-              <button onClick={() => void decideRetention("declined")}>Ne pas conserver</button>
-            </div>
-          </div>
-        )}
-        <div className="grid-2">
-          <div>
-            <label className="transcript-label" htmlFor="interview-type">
-              Type d’entretien
-            </label>
-            <select
-              id="interview-type"
-              value={interviewType}
-              disabled={busy}
-              onChange={(event) => setInterviewType(event.target.value as InterviewType)}
-            >
-              <option value="technical">Technique</option>
-              <option value="hr">RH</option>
-              <option value="behavioral">Comportemental</option>
-            </select>
-          </div>
-          <div>
-            <label className="transcript-label" htmlFor="interview-difficulty">
-              Niveau
-            </label>
-            <select
-              id="interview-difficulty"
-              value={difficulty}
-              disabled={busy}
-              onChange={(event) => setDifficulty(event.target.value as Difficulty)}
-            >
-              <option value="beginner">Débutant</option>
-              <option value="intermediate">Intermédiaire</option>
-              <option value="advanced">Avancé</option>
-            </select>
-          </div>
-          <div>
-            <label className="transcript-label" htmlFor="max-questions">
-              Nombre de questions
-            </label>
-            <select
-              id="max-questions"
-              value={maxQuestions}
-              disabled={busy}
-              onChange={(event) => setMaxQuestions(Number(event.target.value))}
-            >
-              <option value={3}>3 questions</option>
-              <option value={5}>5 questions</option>
-              <option value={7}>7 questions</option>
-              <option value={10}>10 questions</option>
-            </select>
-          </div>
-          {jobs.length > 0 && (
-            <div>
-              <label className="transcript-label" htmlFor="job-select">
-                Offre d’emploi cible
-              </label>
-              <select
-                id="job-select"
-                value={selectedJobId}
-                disabled={busy}
-                onChange={(event) => setSelectedJobId(event.target.value)}
-              >
-                <option value="">Dernière offre enregistrée</option>
-                {jobs.map((job) => (
-                  <option key={job.id} value={job.id}>
-                    {job.title}
-                    {job.company ? ` — ${job.company}` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
-        <div className="row">
-          <button
-            className="primary"
-            onClick={() => void start()}
-            disabled={busy || consentPending}
-          >
-            {status === "starting" ? "Préparation…" : "Commencer l’entretien"}
-          </button>
-        </div>
-        {error && <p className="notice" role="status">{error}</p>}
-        {notice && <p className="success-note" role="status">{notice}</p>}
-      </div>
+      <InterviewSetup
+        capabilities={capabilities}
+        consent={consent}
+        consentPending={consentPending}
+        busy={busy}
+        status={status}
+        error={error}
+        notice={notice}
+        hasProfileContext={hasProfileContext}
+        jobsCount={jobs.length}
+        onAcceptNotice={acceptNotice}
+        onDecideRetention={decideRetention}
+        onStart={start}
+      />
     );
   }
 
   return (
-    <>
-      {turn && (
-        <div className="stack" style={{ marginTop: 20 }}>
-          <div>
-            <div className="row between">
-              <span className="muted">
-                Question {Math.min(questionIndex, maxQuestions)} sur {maxQuestions}
-              </span>
-              <span className={`status status-${status}`}>{STATUS_LABELS[status]}</span>
-            </div>
-            <div className="progress-track" aria-hidden="true">
-              <div
-                className="progress-fill"
-                style={{ width: `${Math.min(questionIndex, maxQuestions) * (100 / maxQuestions)}%` }}
-              />
-            </div>
-          </div>
-          <p className="question">{turn.text}</p>
-          {status === "finished" && (
-            <div className="actions">
-              {finishedSessionId && (
-                <Link className="button primary" href={`/history?session=${finishedSessionId}`}>
-                  Voir mon rapport
-                </Link>
-              )}
-              <button
-                onClick={() => {
-                  sessionId.current = null;
-                  setFinishedSessionId(null);
-                  setTurn(null);
-                  setStatus("idle");
-                }}
-              >
-                Nouvel entretien
-              </button>
-            </div>
-          )}
-          {status !== "finished" && (
-            <>
-              <div>
-                <label className="transcript-label" htmlFor="transcript">
-                  Votre réponse
-                </label>
-                <p className="hint">Relisez et corrigez la transcription avant l’envoi.</p>
-                <textarea
-                  id="transcript"
-                  rows={7}
-                  value={confirmedTranscript}
-                  onChange={(event) => setConfirmedTranscript(event.target.value)}
-                  disabled={busy}
-                  placeholder={
-                    inputMethod === "speech"
-                      ? "La transcription apparaîtra ici…"
-                      : "Saisissez votre réponse ici…"
-                  }
-                />
-              </div>
-              <div className="actions">
-                {status === "listening" && (
-                  <button
-                    onClick={() => {
-                      stopListening();
-                      setStatus("reviewing");
-                    }}
-                  >
-                    Arrêter l’écoute
-                  </button>
-                )}
-                {(status === "reviewing" || status === "error") &&
-                  !pendingAnswer.current &&
-                  speechInputAvailable() && <button onClick={resumeListening}>Reprendre l’écoute</button>}
-                {status !== "listening" &&
-                  status !== "submitting" &&
-                  status !== "speaking" &&
-                  status !== "starting" && (
-                    <button
-                      onClick={() => {
-                        stopListening();
-                        setInputMethod("typed");
-                        setStatus("reviewing");
-                      }}
-                    >
-                      Saisir la réponse
-                    </button>
-                  )}
-                <button
-                  className="primary"
-                  onClick={confirmAnswer}
-                  disabled={busy || !confirmedTranscript.trim()}
-                >
-                  {status === "submitting" ? "Envoi…" : "Confirmer la réponse"}
-                </button>
-                {status === "error" && pendingAnswer.current && (
-                  <button onClick={() => void sendPendingAnswer()}>Réessayer l’envoi</button>
-                )}
-                <button onClick={() => void finishInterview()}>Terminer</button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-      {error && <p className="notice" role="status">{error}</p>}
-      {notice && <p className="success-note" role="status">{notice}</p>}
-    </>
+    <InterviewSessionView
+      turn={turn}
+      status={status}
+      questionIndex={questionIndex}
+      confirmedTranscript={confirmedTranscript}
+      inputMethod={inputMethod}
+      busy={busy}
+      error={error}
+      notice={notice}
+      hasPendingAnswer={Boolean(pendingAnswer.current)}
+      onTranscriptChange={setConfirmedTranscript}
+      onStopListening={() => {
+        stopListening();
+        setStatus("reviewing");
+      }}
+      onResumeListening={resumeListening}
+      onSwitchToTyping={() => {
+        stopListening();
+        setInputMethod("typed");
+        setStatus("reviewing");
+      }}
+      onConfirm={confirmAnswer}
+      onRetryPending={() => void sendPendingAnswer()}
+      onFinish={() => void finishInterview()}
+    />
   );
 }
