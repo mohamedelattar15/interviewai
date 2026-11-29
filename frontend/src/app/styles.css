@@ -252,3 +252,14 @@ textarea { resize: vertical; line-height: 1.55; }
 .job-card > .row { flex-wrap: wrap; }
 .job-card .icon-button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
 .job-card .badge { align-self: center; }
+
+/* Usage dashboard */
+.bars { display: flex; align-items: end; gap: 6px; height: 140px; margin-top: 12px; overflow-x: auto; }
+.bar-column { display: flex; flex: 1 0 18px; flex-direction: column; align-items: center; justify-content: end; height: 100%; gap: 4px; }
+.bar-stack { display: flex; flex-direction: column; width: 100%; max-width: 34px; min-height: 2px; border-radius: 6px 6px 0 0; overflow: hidden; }
+.bar-input { background: #15705a; }
+.bar-output { background: #9cc9b9; }
+.bar-label { color: var(--muted); font-size: 10px; white-space: nowrap; }
+.legend { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: middle; }
+.legend-input { background: #15705a; }
+.legend-output { background: #9cc9b9; }

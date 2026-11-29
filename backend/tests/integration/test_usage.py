@@ -112,3 +112,56 @@ def test_usage_is_recorded_without_content_and_admin_access_is_restricted() -> N
             await engine.dispose()
 
         asyncio.run(cleanup(), loop_factory=asyncio.SelectorEventLoop)
+
+
+def test_personal_dashboard_aggregates_usage(monkeypatch) -> None:
+    email = f"phase6-dash-{uuid4().hex}@example.com"
+    headers = {"Origin": FRONTEND_ORIGIN}
+    try:
+        with TestClient(app) as client:
+            client.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD}, headers=headers)
+            client.post("/api/v1/auth/login", data={"username": email, "password": PASSWORD}, headers=headers)
+
+            async def seed() -> None:
+                await engine.dispose()
+                async with SessionFactory() as session:
+                    user_id = await session.scalar(select(User.id).where(User.email == email))
+                    for status in ("ok", "ok", "failed"):
+                        await record_usage(
+                            UsageContext(task="decide", prompt_version="test-v1", user_id=user_id),
+                            get_settings(),
+                            0,
+                            FakeUsage(),
+                            150,
+                            status,
+                            None if status == "ok" else "TIMEOUT",
+                        )
+                await engine.dispose()
+
+            asyncio.run(seed(), loop_factory=asyncio.SelectorEventLoop)
+
+            response = client.get("/api/v1/usage/dashboard?days=7")
+            assert response.status_code == 200
+            body = response.json()
+            assert body["totals"]["requests"] == 3
+            assert body["totals"]["input_tokens"] == 3000
+            assert body["totals"]["output_tokens"] == 6000
+            assert body["totals"]["average_latency_ms"] == 150
+            assert body["totals"]["success_rate"] == 0.6667
+            assert body["totals"]["failures"] == 1
+            assert body["cost_is_estimate"] is True
+            assert body["by_model"][0]["requests"] == 3
+            assert sum(point["requests"] for point in body["series"]) == 3
+
+            empty = client.get("/api/v1/usage/dashboard?days=0")
+            assert empty.status_code == 200
+            assert empty.json()["totals"]["requests"] >= 3
+    finally:
+
+        async def cleanup() -> None:
+            async with SessionFactory() as session:
+                await session.execute(delete(User).where(User.email == email))
+                await session.commit()
+            await engine.dispose()
+
+        asyncio.run(cleanup(), loop_factory=asyncio.SelectorEventLoop)

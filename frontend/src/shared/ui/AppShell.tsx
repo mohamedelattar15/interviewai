@@ -6,6 +6,7 @@ const LINKS = [
   { href: "/profile", label: "Profil & CV" },
   { href: "/job", label: "Offre" },
   { href: "/history", label: "Historique" },
+  { href: "/dashboard", label: "Dashboard" },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
