@@ -432,3 +432,49 @@ def test_start_returns_a_recoverable_error_when_planning_times_out(monkeypatch) 
             await engine.dispose()
 
         asyncio.run(cleanup(), loop_factory=asyncio.SelectorEventLoop)
+
+
+def test_active_interview_exposes_the_current_turn_for_resume(monkeypatch) -> None:
+    email = f"phase4-resume-{uuid4().hex}@example.com"
+    headers = {"Origin": FRONTEND_ORIGIN}
+
+    async def fake_complete_json(system_prompt, user_prompt, schema, max_tokens, context=None):
+        if schema.__name__ == "Plan":
+            return (
+                schema(
+                    questions=[
+                        {"id": f"q{i}", "topic": f"t{i}", "prompt": f"Question {i}?", "type": "technical"}
+                        for i in range(1, 3)
+                    ]
+                ),
+                TokenUsage(),
+            )
+        return schema(action="next_question"), TokenUsage()
+
+    monkeypatch.setattr(interview_graph, "complete_json", fake_complete_json)
+    try:
+        with TestClient(app) as client:
+            client.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD}, headers=headers)
+            client.post("/api/v1/auth/login", data={"username": email, "password": PASSWORD}, headers=headers)
+            grant_consent(client, headers)
+            interview_id = client.post(
+                "/api/v1/interviews", json={"language": "fr", "max_questions": 2}, headers=headers
+            ).json()["id"]
+
+            created_detail = client.get(f"/api/v1/interviews/{interview_id}", headers=headers).json()
+            assert created_detail["current_turn"] is None
+
+            started = client.post(f"/api/v1/interviews/{interview_id}/start", headers=headers).json()["turn"]
+            detail = client.get(f"/api/v1/interviews/{interview_id}", headers=headers).json()
+            assert detail["status"] == "active"
+            assert detail["current_turn"]["question_id"] == started["question_id"]
+            assert detail["progress"]["question_index"] == 1
+    finally:
+
+        async def cleanup() -> None:
+            async with SessionFactory() as session:
+                await session.execute(delete(User).where(User.email == email))
+                await session.commit()
+            await engine.dispose()
+
+        asyncio.run(cleanup(), loop_factory=asyncio.SelectorEventLoop)
