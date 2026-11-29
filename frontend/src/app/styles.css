@@ -78,10 +78,10 @@ textarea { resize: vertical; line-height: 1.55; }
 .nav { display: flex; flex-wrap: wrap; gap: 4px; }
 .nav a { padding: 8px 12px; border-radius: 9px; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; }
 .nav a:hover { background: var(--green-soft); color: var(--green-dark); }
-.page-shell { width: 100%; flex: 1; padding: clamp(20px, 3vw, 36px) clamp(16px, 4vw, 32px); }
-.container { width: min(100%, 1180px); margin: 0 auto; display: grid; gap: 20px; }
-.container.narrow { width: min(100%, 520px); }
-.container.narrow-wide { width: min(100%, 880px); }
+.page-shell { width: 100%; flex: 1; padding: clamp(16px, 2vw, 24px) clamp(16px, 2vw, 24px); }
+.container { width: 100%; max-width: none; margin: 0 auto; display: grid; gap: 20px; }
+.container.narrow { width: min(100%, 560px); }
+.container.narrow-wide { width: min(100%, 980px); }
 
 /* Cards */
 .card { padding: clamp(20px, 3vw, 28px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
@@ -276,7 +276,7 @@ textarea { resize: vertical; line-height: 1.55; }
 .kpi-row dt { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .kpi-row dd { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
 .kpi-row .item-meta { margin: 0; }
-.container.wide { width: min(100%, 1400px); }
+.container.wide { width: 100%; max-width: none; }
 .dashboard-grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); }
 .dashboard-grid > .card { margin: 0; }
 .dashboard-chart { min-height: 220px; }
