@@ -118,3 +118,62 @@ def test_cors_preflight_allows_profile_and_deletion_methods() -> None:
             )
             assert response.status_code == 200, method
             assert method in response.headers["access-control-allow-methods"]
+
+
+def test_rate_limiter_blocks_repeated_requests(monkeypatch) -> None:
+    from app.core import rate_limit
+    from app.core.config import get_settings
+
+    rate_limit.reset()
+    settings = get_settings()
+    monkeypatch.setattr(settings, "auth_rate_limit_per_minute", 2)
+    # The counter is process-wide: reset it before other tests log in again.
+    try:
+        with TestClient(app) as client:
+            statuses = [
+                client.post(
+                    "/api/v1/auth/login",
+                    data={"username": "unknown@example.com", "password": "WrongPass1234!Local"},
+                    headers=HEADERS,
+                ).status_code
+                for _ in range(3)
+            ]
+        assert statuses[:2] == [400, 400]
+        assert statuses[2] == 429
+    finally:
+        rate_limit.reset()
+
+
+def test_session_creation_is_rate_limited_per_user(monkeypatch) -> None:
+    from app.core import rate_limit
+    from app.core.config import get_settings
+
+    email = f"phase6-rate-{uuid4().hex}@example.com"
+    rate_limit.reset()
+    settings = get_settings()
+    monkeypatch.setattr(settings, "session_rate_limit_per_minute", 1)
+    monkeypatch.setattr(settings, "max_sessions_per_day", 50)
+    try:
+        with TestClient(app) as client:
+            client.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD}, headers=HEADERS)
+            client.post("/api/v1/auth/login", data={"username": email, "password": PASSWORD}, headers=HEADERS)
+            client.post(
+                "/api/v1/consent",
+                json={"purpose": "processing", "decision": "granted"},
+                headers=HEADERS,
+            )
+            first = client.post("/api/v1/interviews", json={"language": "fr"}, headers=HEADERS)
+            second = client.post("/api/v1/interviews", json={"language": "fr"}, headers=HEADERS)
+            assert first.status_code == 200
+            assert second.status_code == 429
+            assert second.json()["error"]["code"] == "RATE_LIMITED"
+    finally:
+        rate_limit.reset()
+
+        async def cleanup() -> None:
+            async with SessionFactory() as session:
+                await session.execute(delete(User).where(User.email == email))
+                await session.commit()
+            await engine.dispose()
+
+        asyncio.run(cleanup(), loop_factory=asyncio.SelectorEventLoop)

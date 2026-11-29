@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     max_answers_per_session: int = 20
     answer_max_chars: int = 5000
     interview_start_timeout_seconds: float = 90.0
+    auth_rate_limit_per_minute: int = 10
+    session_rate_limit_per_minute: int = 6
 
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",

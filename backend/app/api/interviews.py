@@ -5,6 +5,8 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import current_active_user
+from app.core.config import get_settings
+from app.core.rate_limit import check
 from app.db.session import get_fresh_async_session
 from app.models import User
 from app.schemas.interview import (
@@ -59,6 +61,7 @@ async def create(
     db: AsyncSession = Depends(get_fresh_async_session),
     user: User = Depends(current_active_user),
 ) -> CreateInterviewResponse:
+    check(f"session:{user.id}", get_settings().session_rate_limit_per_minute)
     return await create_interview(db, user, payload)
 
 

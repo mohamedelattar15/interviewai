@@ -6,10 +6,19 @@ from fastapi_users.exceptions import UserAlreadyExists
 from pydantic import BaseModel, Field
 
 from app.auth import auth_backend, current_active_user, fastapi_users
+from app.core.config import get_settings
+from app.core.rate_limit import check
 from app.models import User
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
-router.include_router(fastapi_users.get_auth_router(auth_backend))
+
+
+async def login_rate_guard(request: Request) -> None:
+    client_host = request.client.host if request.client else "unknown"
+    check(f"login:{client_host}", get_settings().auth_rate_limit_per_minute)
+
+
+router.include_router(fastapi_users.get_auth_router(auth_backend), dependencies=[Depends(login_rate_guard)])
 
 
 class RegisterPayload(schemas.BaseUserCreate):
@@ -33,6 +42,8 @@ async def register(
     response: Response,
     user_manager=Depends(fastapi_users.get_user_manager),
 ) -> RegistrationMessage:
+    client_host = request.client.host if request.client else "unknown"
+    check(f"register:{client_host}", get_settings().auth_rate_limit_per_minute)
     try:
         await user_manager.create(payload, safe=True, request=request)
     except UserAlreadyExists:
