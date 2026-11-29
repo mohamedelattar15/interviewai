@@ -147,3 +147,11 @@ def test_fallback_questions_match_the_interview_type(monkeypatch) -> None:
     assert len(prompts) == 3
     assert any("conflit" in prompt for prompt in prompts)
     assert not any("compromis technique" in prompt for prompt in prompts)
+
+
+def test_every_supported_language_has_a_full_fallback_bank() -> None:
+    for language in ("en", "fr", "es", "ar"):
+        for interview_type in ("technical", "hr", "behavioral"):
+            questions = interview_graph.QUESTION_BANK[language][interview_type]
+            assert len(questions) >= 8, (language, interview_type)
+            assert len(set(questions)) == len(questions)

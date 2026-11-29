@@ -51,6 +51,17 @@ export interface SpeechCapabilities {
   reason?: string;
 }
 
+const SPEECH_TAGS: Record<Language, string> = {
+  en: "en-US",
+  fr: "fr-FR",
+  es: "es-ES",
+  ar: "ar-MA",
+};
+
+export function voicePrefix(language: Language): string {
+  return SPEECH_TAGS[language].slice(0, 2);
+}
+
 export function speechCapabilities(language: Language): SpeechCapabilities {
   const recognition = speechInputAvailable();
   const voice = speechOutputAvailable() && hasVoice(language);
@@ -71,7 +82,7 @@ export function speechOutputAvailable(): boolean {
 
 export function hasVoice(language: Language): boolean {
   if (!speechOutputAvailable()) return false;
-  const prefix = language === "en" ? "en" : "fr";
+  const prefix = voicePrefix(language);
   return window.speechSynthesis.getVoices().some((voice) => voice.lang.toLowerCase().startsWith(prefix));
 }
 
@@ -87,9 +98,10 @@ export function speak(text: string, language: Language): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!speechOutputAvailable()) return reject(new Error("Synthèse vocale indisponible."));
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = language === "en" ? "en-US" : "fr-FR";
-    const prefix = language === "en" ? "en" : "fr";
-    utterance.voice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith(prefix)) ?? null;
+    utterance.lang = SPEECH_TAGS[language];
+    const prefix = voicePrefix(language);
+    utterance.voice =
+      window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith(prefix)) ?? null;
     utterance.onend = () => resolve();
     utterance.onerror = () => reject(new Error("La question n'a pas pu être lue à voix haute."));
     window.speechSynthesis.cancel();
@@ -106,7 +118,7 @@ export function createSpeechInput(
   const Constructor = window.SpeechRecognition ?? window.webkitSpeechRecognition;
   if (!Constructor) return null;
   const recognition = new Constructor();
-  recognition.lang = language === "en" ? "en-US" : "fr-FR";
+  recognition.lang = SPEECH_TAGS[language];
   recognition.continuous = true;
   recognition.interimResults = true;
   let shouldListen = false;

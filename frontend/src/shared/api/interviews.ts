@@ -1,6 +1,6 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001/api/v1";
 
-export type Language = "en" | "fr";
+export type Language = "en" | "fr" | "es" | "ar";
 export type InterviewType = "technical" | "hr" | "behavioral";
 export type Difficulty = "beginner" | "intermediate" | "advanced";
 export type InputMethod = "speech" | "typed";

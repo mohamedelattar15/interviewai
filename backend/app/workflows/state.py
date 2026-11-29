@@ -7,7 +7,7 @@ from typing import Literal, TypedDict
 
 from pydantic import BaseModel, Field
 
-Language = Literal["en", "fr"]
+Language = Literal["en", "fr", "es", "ar"]
 InterviewType = Literal["technical", "hr", "behavioral"]
 TurnKind = Literal["opening", "question", "follow_up", "closing"]
 
