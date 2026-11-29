@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 
-import { getUsageDashboard, type UsageDashboard } from "@/shared/api/usage";
+import {
+  getUsageDashboard,
+  getUsageRequests,
+  type UsageDashboard,
+  type UsageRequest,
+} from "@/shared/api/usage";
 
 const RANGES = [
   { label: "Aujourd’hui", days: 1 },
@@ -31,8 +36,8 @@ function Sparkline({ points, color }: { points: number[]; color: string }) {
     return <p className="item-meta">Pas assez de données pour tracer une courbe.</p>;
   }
   const max = Math.max(...points, 1);
-  const width = 280;
-  const height = 64;
+  const width = 560;
+  const height = 150;
   if (max === 0) {
     return <p className="item-meta">Aucune valeur ? afficher sur la p?riode.</p>;
   }
@@ -71,13 +76,15 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [requests, setRequests] = useState<UsageRequest[]>([]);
 
   useEffect(() => {
     setLoading(true);
     setError("");
-    void getUsageDashboard(days)
-      .then((loaded) => {
+    void Promise.all([getUsageDashboard(days), getUsageRequests(days, 25)])
+      .then(([loaded, recent]) => {
         setData(loaded);
+        setRequests(recent);
         setUpdatedAt(new Date());
       })
       .catch((cause: unknown) =>
@@ -170,24 +177,66 @@ export default function DashboardPage() {
               <p className="muted">Aucun appel enregistré sur cette période. Lancez un entretien ou analysez un CV.</p>
             </section>
           ) : (
-            <>
-              <section className="card">
+            <section className="dashboard-grid">
+              <div className="card dashboard-chart">
                 <h2>Requêtes dans le temps</h2>
                 <Sparkline points={series.map((point) => point.requests)} color="#15705a" />
-              </section>
-              <section className="card">
+              </div>
+              <div className="card dashboard-chart">
                 <h2>Tokens par période</h2>
                 <p className="item-meta">
                   <span className="legend legend-input" /> entrée · <span className="legend legend-output" /> sortie
                 </p>
                 <Bars points={points} />
-              </section>
-              <section className="card">
+              </div>
+              <div className="card dashboard-chart">
                 <h2>Coût estimé dans le temps</h2>
                 <Sparkline points={series.map((point) => point.estimated_cost)} color="#8a5a00" />
-              </section>
-            </>
+              </div>
+            </section>
           )}
+
+          <section className="card">
+            <h2>Requêtes récentes</h2>
+            {requests.length === 0 ? (
+              <p className="muted">Aucune requête sur la période.</p>
+            ) : (
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Tâche</th>
+                      <th>Modèle</th>
+                      <th>Entrée</th>
+                      <th>Sortie</th>
+                      <th>Latence</th>
+                      <th>Coût</th>
+                      <th>Statut</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {requests.map((request, position) => (
+                      <tr key={`${request.created_at}-${position}`}>
+                        <td>{new Date(request.created_at).toLocaleString("fr-FR")}</td>
+                        <td>{request.task}</td>
+                        <td>{request.model_name}</td>
+                        <td>{formatNumber(request.input_tokens)}</td>
+                        <td>{formatNumber(request.output_tokens)}</td>
+                        <td>{request.latency_ms === null ? "—" : `${formatNumber(request.latency_ms)} ms`}</td>
+                        <td>{formatCost(request.estimated_cost)}</td>
+                        <td>
+                          <span className={`badge${request.status === "ok" ? "" : " badge-error"}`}>
+                            {request.status === "ok" ? "Succès" : "Échec"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
 
           <section className="card">
             <h2>Par modèle</h2>

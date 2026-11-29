@@ -37,7 +37,7 @@ from app.services.candidate import (
 )
 from app.services.consent import latest_decision, notice_text, notice_version, record_decision
 from app.services.deletion import delete_account
-from app.services.usage import usage_dashboard, usage_summary
+from app.services.usage import usage_dashboard, usage_recent_requests, usage_summary
 from app.workflows.state import Language
 
 router = APIRouter(tags=["candidate context"])
@@ -215,3 +215,15 @@ async def my_usage_dashboard(
     days = max(0, min(days, 365))
     since = datetime.now(timezone.utc) - timedelta(days=days) if days else None
     return await usage_dashboard(db, user.id, since)
+
+
+@router.get("/usage/requests")
+async def my_usage_requests(
+    days: int = 7,
+    limit: int = 50,
+    db: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+) -> list[dict]:
+    days = max(0, min(days, 365))
+    since = datetime.now(timezone.utc) - timedelta(days=days) if days else None
+    return await usage_recent_requests(db, user.id, since, max(1, min(limit, 200)))

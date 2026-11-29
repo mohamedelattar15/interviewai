@@ -39,3 +39,23 @@ export async function getUsageDashboard(days: number): Promise<UsageDashboard> {
   if (!response.ok) throw new Error("Impossible de charger les statistiques d’usage.");
   return (await response.json()) as UsageDashboard;
 }
+
+export interface UsageRequest {
+  created_at: string;
+  provider: string;
+  model_name: string;
+  task: string;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  latency_ms: number | null;
+  status: string;
+  estimated_cost: number | null;
+}
+
+export async function getUsageRequests(days: number, limit = 50): Promise<UsageRequest[]> {
+  const response = await fetch(`${API_URL}/usage/requests?days=${days}&limit=${limit}`, {
+    credentials: "include",
+  });
+  if (!response.ok) throw new Error("Impossible de charger les requêtes récentes.");
+  return (await response.json()) as UsageRequest[];
+}

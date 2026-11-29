@@ -183,3 +183,24 @@ async def usage_dashboard(db: AsyncSession, user_id, since=None) -> dict:
         "price_schedule_version": PRICE_SCHEDULE_VERSION,
         "cost_is_estimate": True,
     }
+
+
+async def usage_recent_requests(db: AsyncSession, user_id, since=None, limit: int = 50) -> list[dict]:
+    statement = select(UsageRecord).where(UsageRecord.user_id == user_id)
+    if since is not None:
+        statement = statement.where(UsageRecord.created_at >= since)
+    rows = await db.scalars(statement.order_by(UsageRecord.created_at.desc()).limit(limit))
+    return [
+        {
+            "created_at": row.created_at.isoformat(),
+            "provider": row.provider,
+            "model_name": row.model_name,
+            "task": row.task,
+            "input_tokens": row.input_tokens,
+            "output_tokens": row.output_tokens,
+            "latency_ms": row.latency_ms,
+            "status": row.status,
+            "estimated_cost": float(row.estimated_cost) if row.estimated_cost is not None else None,
+        }
+        for row in rows
+    ]
