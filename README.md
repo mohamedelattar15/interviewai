@@ -1,6 +1,10 @@
 # InterviewAI
 
-AI-powered interview practice. The repository is currently in **Phase 0: technical spike**; the spike is not ready for real user data.
+AI-powered interview practice: voice or typed interviews, CV-based profile, AI evaluation and a personal usage dashboard.
+
+**[Guide des pages et fonctionnalit?s](docs/PAGES.md)** ? what each page contains and does.
+
+The legacy `spike/` prototype is kept for reference only; the application lives in `backend/` and `frontend/`.
 
 ## Start the Phase 0 prototype
 
@@ -50,6 +54,7 @@ Docker Compose runs PostgreSQL only; the app processes run directly on the host 
 
 ## Project documentation
 
+- [`docs/PAGES.md`](docs/PAGES.md): page-by-page features and limits.
 - [`docs/README (4).md`](docs/README%20(4).md): product and technology overview.
 - [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md): file organization rules.
 - [`docs/DEVELOPMENT_ROADMAP.md`](docs/DEVELOPMENT_ROADMAP.md): phases and acceptance criteria.
