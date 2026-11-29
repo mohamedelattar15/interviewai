@@ -97,7 +97,11 @@ async def current_active_user(
     db: AsyncSession = Depends(get_async_session),
 ) -> User:
     current_settings = get_settings()
-    if current_settings.local_no_auth and current_settings.app_env == "development":
+    if current_settings.local_no_auth:
+        # Personal, local-only mode: no login screen. Refused outside development
+        # so a misconfigured deployment cannot open every route.
+        if current_settings.app_env != "development":
+            raise HTTPException(status_code=403, detail="LOCAL_NO_AUTH_FORBIDDEN")
         return await get_or_create_local_user(db)
     if user is None:
         raise HTTPException(status_code=401, detail="Unauthorized")
