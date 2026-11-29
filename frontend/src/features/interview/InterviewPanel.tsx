@@ -287,6 +287,12 @@ export function InterviewPanel({
         notice={notice}
         hasProfileContext={hasProfileContext}
         jobsCount={jobs.length}
+        interviewType={interviewType}
+        difficulty={difficulty}
+        maxQuestions={maxQuestions}
+        onInterviewTypeChange={setInterviewType}
+        onDifficultyChange={setDifficulty}
+        onMaxQuestionsChange={setMaxQuestions}
         onAcceptNotice={acceptNotice}
         onDecideRetention={decideRetention}
         onStart={start}

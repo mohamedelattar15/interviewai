@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import type { ConsentStatus } from "@/shared/api/candidate";
-import type { Language } from "@/shared/api/interviews";
+import type { Difficulty, InterviewType, Language } from "@/shared/api/interviews";
 import type { SpeechCapabilities } from "@/shared/voice/browserVoice";
 
 export type InterviewStatus =
@@ -26,6 +26,12 @@ export function InterviewSetup({
   notice,
   hasProfileContext,
   jobsCount,
+  interviewType,
+  difficulty,
+  maxQuestions,
+  onInterviewTypeChange,
+  onDifficultyChange,
+  onMaxQuestionsChange,
   onAcceptNotice,
   onDecideRetention,
   onStart,
@@ -39,6 +45,12 @@ export function InterviewSetup({
   notice: string;
   hasProfileContext: boolean | null;
   jobsCount: number;
+  interviewType: InterviewType;
+  difficulty: Difficulty;
+  maxQuestions: number;
+  onInterviewTypeChange: (value: InterviewType) => void;
+  onDifficultyChange: (value: Difficulty) => void;
+  onMaxQuestionsChange: (value: number) => void;
   onAcceptNotice: () => Promise<void>;
   onDecideRetention: (decision: "granted" | "declined") => Promise<void>;
   onStart: () => Promise<void>;
@@ -88,6 +100,52 @@ export function InterviewSetup({
           </div>
         </div>
       )}
+      <div className="field-row">
+        <div>
+          <label htmlFor="interview-type">Type d’entretien</label>
+          <div className="field-frame">
+            <select
+              id="interview-type"
+              value={interviewType}
+              onChange={(event) => onInterviewTypeChange(event.target.value as InterviewType)}
+            >
+              <option value="technical">Technique</option>
+              <option value="hr">RH / motivation</option>
+              <option value="behavioral">Comportemental</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label htmlFor="difficulty">Niveau</label>
+          <div className="field-frame">
+            <select
+              id="difficulty"
+              value={difficulty}
+              onChange={(event) => onDifficultyChange(event.target.value as Difficulty)}
+            >
+              <option value="beginner">Débutant</option>
+              <option value="intermediate">Intermédiaire</option>
+              <option value="advanced">Avancé</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label htmlFor="max-questions">Nombre de questions</label>
+          <div className="field-frame">
+            <select
+              id="max-questions"
+              value={maxQuestions}
+              onChange={(event) => onMaxQuestionsChange(Number(event.target.value))}
+            >
+              {[3, 5, 8, 10].map((count) => (
+                <option key={count} value={count}>
+                  {count} questions
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
       <div className="row">
         <button className="primary" onClick={() => void onStart()} disabled={busy || consentPending}>
           {status === "starting" ? "Préparation…" : "Commencer l’entretien"}
