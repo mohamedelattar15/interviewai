@@ -28,6 +28,9 @@ export function InterviewSetup({
   jobsCount,
   profileSummary,
   activeJob,
+  activeJobSkills = [],
+  resumableId = null,
+  recentImprovements = [],
   language,
   interviewType,
   difficulty,
@@ -50,6 +53,9 @@ export function InterviewSetup({
   jobsCount: number;
   profileSummary: string;
   activeJob: string | null;
+  activeJobSkills?: string[];
+  resumableId?: string | null;
+  recentImprovements?: string[];
   language: Language;
   interviewType: InterviewType;
   difficulty: Difficulty;
@@ -107,6 +113,22 @@ export function InterviewSetup({
             Informations manquantes : {hasProfileContext === false ? "profil" : "offre"}. L’entretien reste
             possible, mais les questions seront moins ciblées. Complétez-les dans{" "}
             <Link href="/profile">Profil &amp; CV</Link> ou <Link href="/job">Offre</Link>.
+          </p>
+        )}
+        {resumableId && (
+          <p className="notice">
+            Un entretien est déjà en cours.{" "}
+            <Link href={`/?resume=${resumableId}`}>Reprendre l’entretien interrompu →</Link>
+          </p>
+        )}
+        {activeJobSkills.length > 0 && (
+          <p className="item-meta" style={{ marginTop: 8 }}>
+            <strong>Compétences clés de l’offre à préparer :</strong> {activeJobSkills.join(" · ")}
+          </p>
+        )}
+        {recentImprovements.length > 0 && (
+          <p className="item-meta" style={{ marginTop: 6 }}>
+            <strong>Axes à retravailler (dernier rapport) :</strong> {recentImprovements.join(" · ")}
           </p>
         )}
       </div>

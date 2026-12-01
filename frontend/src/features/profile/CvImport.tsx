@@ -11,6 +11,37 @@ const STATUS: Record<CvDocument["status"], string> = {
   extraction_failed: "analyse échouée",
 };
 
+function extractionChecks(extraction: CvExtraction["extracted"]): string[] {
+  const notes: string[] = [];
+  const seenSkills = new Set<string>();
+  const dupSkills: string[] = [];
+  for (const skill of extraction.skills) {
+    const key = skill.trim().toLowerCase();
+    if (!key) continue;
+    if (seenSkills.has(key)) dupSkills.push(skill);
+    else seenSkills.add(key);
+  }
+  if (dupSkills.length > 0) {
+    notes.push(`Compétences en doublon détectées : ${dupSkills.join(", ")}`);
+  }
+
+  const seenExp = new Set<string>();
+  let dupExp = 0;
+  let missingExpDates = 0;
+  for (const exp of extraction.experience) {
+    const key = `${exp.role.trim().toLowerCase()}|${exp.organization.trim().toLowerCase()}`;
+    if (key !== "|" && seenExp.has(key)) dupExp += 1;
+    seenExp.add(key);
+    if (!exp.years.trim()) missingExpDates += 1;
+  }
+  if (dupExp > 0) notes.push(`${dupExp} expérience(s) potentiellement en doublon.`);
+  if (missingExpDates > 0) notes.push(`${missingExpDates} expérience(s) sans dates précises.`);
+
+  const missingEduDates = extraction.education.filter((edu) => !edu.years.trim()).length;
+  if (missingEduDates > 0) notes.push(`${missingEduDates} formation(s) sans dates précises.`);
+  return notes;
+}
+
 export function CvImport({
   cv,
   extraction,
@@ -95,15 +126,26 @@ export function CvImport({
           <div className="row between">
             <h3 style={{ margin: 0 }}>Résumé extrait</h3>
             <span className="badge">
-              {extraction.review_status === "confirmed" ? "appliqué" : "non vérifié"}
+              {extraction.review_status === "confirmed" ? "Vérifié dans le profil" : "Non vérifié (extrait du CV)"}
             </span>
           </div>
           <p className="item-body">{extraction.extracted.headline || "Titre non détecté"}</p>
           <p className="item-meta">
             {extraction.extracted.experience.length} expérience(s) ·{" "}
             {extraction.extracted.education.length} formation(s) ·{" "}
+            {extraction.extracted.projects.length} projet(s) ·{" "}
             {extraction.extracted.skills.length} compétence(s)
           </p>
+          {extractionChecks(extraction.extracted).length > 0 && (
+            <div className="notice">
+              <strong>Vérifications qualité :</strong>
+              <ul>
+                {extractionChecks(extraction.extracted).map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {extraction.missing_details.length > 0 && (
             <div className="notice">
               <strong>À compléter après application :</strong>

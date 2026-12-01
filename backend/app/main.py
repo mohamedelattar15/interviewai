@@ -112,7 +112,7 @@ async def handle_http_error(_: Request, exc: HTTPException) -> JSONResponse:
             "en charge : saisissez votre parcours manuellement dans le profil, il sera utilisé pour "
             "personnaliser l'entretien."
         ),
-        "RATE_LIMITED": "Trop de tentatives. Patientez une minute avant de r?essayer.",
+        "RATE_LIMITED": "Trop de tentatives. Patientez une minute avant de réessayer.",
         "DAILY_SESSION_LIMIT": "Limite quotidienne d'entretiens atteinte. Réessayez demain.",
         "SESSION_ANSWER_LIMIT": "Cette session a atteint son nombre maximal de réponses.",
         "CONSENT_REQUIRED": "Acceptez l'avis de confidentialité avant de commencer.",

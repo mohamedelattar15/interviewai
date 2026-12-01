@@ -79,12 +79,23 @@ class JobDescriptionCreate(BaseModel):
         return value.strip() or None
 
 
+class JobAnalysis(BaseModel):
+    required_skills: list[str] = Field(default_factory=list, max_length=30)
+    preferred_skills: list[str] = Field(default_factory=list, max_length=30)
+    responsibilities: list[str] = Field(default_factory=list, max_length=15)
+    required_experience: str = Field(default="", max_length=300)
+    education: str = Field(default="", max_length=300)
+    keywords: list[str] = Field(default_factory=list, max_length=30)
+
+
 class JobDescriptionResponse(BaseModel):
     id: UUID
     title: str
     company: str | None
     description_text: str
     is_active: bool
+    is_favorite: bool = False
+    analysis: JobAnalysis | None = None
     created_at: datetime
 
 
@@ -94,7 +105,25 @@ class JobDescriptionSummary(BaseModel):
     company: str | None
     description_text: str
     is_active: bool
+    is_favorite: bool = False
+    analysis: JobAnalysis | None = None
     created_at: datetime
+
+
+class SkillMatch(BaseModel):
+    skill: str
+    present: bool
+    evidence: str = ""
+
+
+class OfferComparison(BaseModel):
+    matched_skills: list[SkillMatch] = []
+    missing_skills: list[SkillMatch] = []
+    relevant_experiences: list[str] = []
+    improvement_areas: list[str] = []
+    technical_topics: list[str] = []
+    behavioral_topics: list[str] = []
+    preparation_summary: str = ""
 
 
 class CvDocumentResponse(BaseModel):

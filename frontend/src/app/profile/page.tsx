@@ -17,6 +17,7 @@ import {
   analyzeCv,
   confirmCvExtraction,
   getProfile,
+  listCvs,
   saveProfile,
   type CvDocument,
   type CvExtraction,
@@ -31,19 +32,23 @@ export default function ProfilePage() {
   const [educations, setEducations] = useState<Profile["education"]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [cv, setCv] = useState<CvDocument | null>(null);
+  const [cvVersions, setCvVersions] = useState<CvDocument[]>([]);
   const [extraction, setExtraction] = useState<CvExtraction | null>(null);
+  const [showManual, setShowManual] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    void getProfile()
-      .then((loaded) => {
+    void Promise.all([getProfile(), listCvs().catch(() => [])])
+      .then(([loaded, cvs]) => {
         setProfile(loaded);
         setHeadline(loaded.headline ?? "");
         setSkills(loaded.skills);
         setExperiences(loaded.experience);
         setEducations(loaded.education);
         setProjects(loaded.projects ?? []);
+        setCvVersions(cvs);
+        if (cvs.length > 0) setCv(cvs[0]);
       })
       .catch((cause: unknown) =>
         setError(cause instanceof Error ? cause.message : "Chargement impossible."),
@@ -86,7 +91,7 @@ export default function ProfilePage() {
       setExperiences(saved.experience);
       setEducations(saved.education);
       setProjects(saved.projects ?? []);
-      setMessage("Profil enregistr?.");
+      setMessage("Profil enregistré.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Enregistrement impossible.");
     }
@@ -158,64 +163,100 @@ export default function ProfilePage() {
             extraction={extraction}
             onUploaded={(document) => {
               setCv(document);
+              setCvVersions((prev) => [document, ...prev]);
               setExtraction(null);
-              setMessage("CV envoy?. Lancez l?extraction pour pr?remplir le profil.");
+              setMessage("CV envoyé. Lancez l’extraction pour préremplir le profil.");
             }}
             onAnalyzed={runAnalysis}
             onApplied={applyExtraction}
             onRemoved={() => {
-              setCv(null);
+              const remaining = cvVersions.filter((item) => item.id !== cv?.id);
+              setCvVersions(remaining);
+              setCv(remaining[0] ?? null);
               setExtraction(null);
-              setMessage("CV supprim?.");
+              setMessage("CV supprimé.");
             }}
-            onError={setError}
+            onError={(err) => {
+              setError(err);
+              setShowManual(true);
+            }}
           />
+          {cvVersions.length > 1 && (
+            <div className="stack" style={{ marginTop: 14 }}>
+              <label htmlFor="cv-version">Versions enregistrées ({cvVersions.length})</label>
+              <select
+                id="cv-version"
+                value={cv?.id ?? ""}
+                onChange={(event) => {
+                  const chosen = cvVersions.find((item) => item.id === event.target.value) ?? null;
+                  setCv(chosen);
+                  setExtraction(null);
+                }}
+              >
+                {cvVersions.map((item, idx) => (
+                  <option key={item.id} value={item.id}>
+                    {idx === 0 ? "Dernier : " : ""}
+                    {item.file_name} ({new Date(item.created_at).toLocaleDateString("fr-FR")})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </section>
 
         <section className="card">
-          <div className="section-head">
-            <div>
-              <p className="eyebrow">Saisie</p>
-              <h2>Informations</h2>
-            </div>
-          </div>
-          <form className="form" onSubmit={submitProfile}>
-            <HeadlineField value={headline} onChange={setHeadline} />
-            <label>Compétences</label>
-            <SkillChips skills={skills} onChange={setSkills} />
-            <button className="primary" disabled={!profile}>
-              Enregistrer le profil
+          <CompletenessCard
+            headline={headline}
+            skills={skills}
+            experiences={experiences}
+            educations={educations}
+            projects={projects}
+          />
+          <div className="row" style={{ marginTop: 14 }}>
+            <button type="button" onClick={() => setShowManual((prev) => !prev)}>
+              {showManual ? "Masquer l’édition manuelle" : "Modifier manuellement le profil"}
             </button>
-          </form>
-        </section>
-      </div>
-
-      <section className="card">
-        <CompletenessCard
-          headline={headline}
-          skills={skills}
-          experiences={experiences}
-          educations={educations}
-          projects={projects}
-        />
-      </section>
-
-      <section className="card">
-        <div className="section-head">
-          <div>
-            <p className="eyebrow">Parcours</p>
-            <h2>Expériences, formations, projets et publications</h2>
           </div>
-        </div>
-        <form className="form" onSubmit={submitProfile}>
-          <ExperienceList items={experiences} onChange={setExperiences} />
-          <EducationList items={educations} onChange={setEducations} />
-          <ProjectList items={projects} onChange={setProjects} />
-          <button className="primary" disabled={!profile}>
-            Enregistrer le parcours
-          </button>
-        </form>
-      </section>
+        </section>
+
+        {showManual && (
+          <>
+            <section className="card">
+              <div className="section-head">
+                <div>
+                  <p className="eyebrow">Saisie</p>
+                  <h2>Informations</h2>
+                </div>
+              </div>
+              <form className="form" onSubmit={submitProfile}>
+                <HeadlineField value={headline} onChange={setHeadline} />
+                <label>Compétences</label>
+                <SkillChips skills={skills} onChange={setSkills} />
+                <button className="primary" disabled={!profile}>
+                  Enregistrer le profil
+                </button>
+              </form>
+            </section>
+
+            <section className="card">
+              <div className="section-head">
+                <div>
+                  <p className="eyebrow">Parcours</p>
+                  <h2>Expériences, formations, projets et publications</h2>
+                </div>
+              </div>
+              <form className="form" onSubmit={submitProfile}>
+                <ExperienceList items={experiences} onChange={setExperiences} />
+                <EducationList items={educations} onChange={setEducations} />
+                <ProjectList items={projects} onChange={setProjects} />
+                <button className="primary" disabled={!profile}>
+                  Enregistrer le parcours
+                </button>
+              </form>
+            </section>
+          </>
+        )}
+      </div>
     </div>
   );
 }

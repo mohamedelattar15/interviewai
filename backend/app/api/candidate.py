@@ -1,13 +1,14 @@
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import current_active_user
 from app.core.config import get_settings
 from app.db.session import get_async_session
-from app.models import User
+from app.models import JobDescription, User
 from app.schemas.candidate import (
     ConsentRequest,
     ConsentStatus,
@@ -16,6 +17,7 @@ from app.schemas.candidate import (
     JobDescriptionCreate,
     JobDescriptionResponse,
     JobDescriptionSummary,
+    OfferComparison,
     ProfileResponse,
     ProfileUpdate,
     WritingRequest,
@@ -30,6 +32,8 @@ from app.services.candidate import (
     delete_cv,
     delete_job_description,
     get_profile,
+    job_response,
+    list_cvs,
     list_job_descriptions,
     owned_cv,
     owned_job_description,
@@ -39,6 +43,7 @@ from app.services.candidate import (
 )
 from app.services.consent import latest_decision, notice_text, notice_version, record_decision
 from app.services.deletion import delete_account
+from app.services.offer_analysis import analyse_and_store, compare_offer
 from app.services.usage import usage_dashboard, usage_recent_requests, usage_summary
 from app.services.writing import suggest_writing
 from app.workflows.state import Language
@@ -85,6 +90,14 @@ async def read_job(
     user: User = Depends(current_active_user),
 ) -> JobDescriptionResponse:
     return await owned_job_description(db, job_id, user)
+
+
+@router.get("/cv", response_model=list[CvDocumentResponse])
+async def read_cvs(
+    db: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+) -> list[CvDocumentResponse]:
+    return await list_cvs(db, user)
 
 
 @router.post("/cv", response_model=CvDocumentResponse, status_code=201)
@@ -238,3 +251,49 @@ async def suggest_profile_text(
     user: User = Depends(current_active_user),
 ) -> WritingSuggestion:
     return await suggest_writing(user.id, payload)
+
+
+@router.post("/job-descriptions/{job_id}/analyze", response_model=JobDescriptionResponse)
+async def analyze_job_offer(
+    job_id: UUID,
+    db: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+) -> JobDescriptionResponse:
+    job = await db.scalar(
+        select(JobDescription).where(JobDescription.id == job_id, JobDescription.user_id == user.id)
+    )
+    if job is None:
+        raise HTTPException(status_code=404, detail="RESOURCE_NOT_FOUND")
+    job = await analyse_and_store(db, job)
+    return job_response(job)
+
+
+@router.get("/job-descriptions/{job_id}/comparison", response_model=OfferComparison)
+async def compare_job_offer(
+    job_id: UUID,
+    db: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+) -> OfferComparison:
+    job = await db.scalar(
+        select(JobDescription).where(JobDescription.id == job_id, JobDescription.user_id == user.id)
+    )
+    if job is None:
+        raise HTTPException(status_code=404, detail="RESOURCE_NOT_FOUND")
+    return await compare_offer(db, job)
+
+
+@router.post("/job-descriptions/{job_id}/favorite", response_model=JobDescriptionResponse)
+async def toggle_job_favorite(
+    job_id: UUID,
+    db: AsyncSession = Depends(get_async_session),
+    user: User = Depends(current_active_user),
+) -> JobDescriptionResponse:
+    job = await db.scalar(
+        select(JobDescription).where(JobDescription.id == job_id, JobDescription.user_id == user.id)
+    )
+    if job is None:
+        raise HTTPException(status_code=404, detail="RESOURCE_NOT_FOUND")
+    job.is_favorite = not job.is_favorite
+    await db.commit()
+    await db.refresh(job)
+    return job_response(job)

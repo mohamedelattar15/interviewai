@@ -17,6 +17,8 @@ import {
 import {
   createInterview,
   endInterview,
+  getReport,
+  listInterviews,
   submitAnswer,
   startInterview,
   type Difficulty,
@@ -58,6 +60,9 @@ export function InterviewPanel({
   const [hasProfileContext, setHasProfileContext] = useState<boolean | null>(null);
   const [profileSummary, setProfileSummary] = useState("");
   const [activeJob, setActiveJob] = useState<string | null>(null);
+  const [activeJobSkills, setActiveJobSkills] = useState<string[]>([]);
+  const [resumableId, setResumableId] = useState<string | null>(null);
+  const [recentImprovements, setRecentImprovements] = useState<string[]>([]);
   const [finishedSessionId, setFinishedSessionId] = useState<string | null>(null);
   const [rawTranscript, setRawTranscript] = useState("");
   const [confirmedTranscript, setConfirmedTranscript] = useState("");
@@ -253,6 +258,7 @@ export function InterviewPanel({
               setJobs(list);
               const active = list.find((job) => job.is_active) ?? list[0];
               setActiveJob(active ? `${active.title}${active.company ? ` — ${active.company}` : ""}` : null);
+              setActiveJobSkills(active?.analysis?.required_skills.slice(0, 6) ?? []);
             })
             .catch(() => undefined),
           getProfile()
@@ -261,6 +267,18 @@ export function InterviewPanel({
               setProfileSummary(
                 [profile.headline, profile.skills.slice(0, 6).join(", ")].filter(Boolean).join(" · "),
               );
+            })
+            .catch(() => undefined),
+          listInterviews()
+            .then((list) => {
+              const ongoing = list.find((item) => item.status === "active");
+              setResumableId(ongoing?.id ?? null);
+              const latestDone = list.find((item) => item.status === "complete");
+              if (latestDone) {
+                return getReport(latestDone.id)
+                  .then((rep) => setRecentImprovements(rep.improvement_areas.slice(0, 3)))
+                  .catch(() => undefined);
+              }
             })
             .catch(() => undefined),
         ]);
@@ -305,6 +323,9 @@ export function InterviewPanel({
         jobsCount={jobs.length}
         profileSummary={profileSummary}
         activeJob={activeJob}
+        activeJobSkills={activeJobSkills}
+        resumableId={resumableId}
+        recentImprovements={recentImprovements}
         language={language}
         interviewType={interviewType}
         difficulty={difficulty}

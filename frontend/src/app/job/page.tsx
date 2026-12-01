@@ -6,11 +6,15 @@ import { useEffect, useState } from "react";
 import { JobCard } from "@/features/profile/JobCard";
 import {
   activateJobDescription,
+  analyzeJobDescription,
+  compareJobDescription,
   createJobDescription,
   deleteJobDescription,
   listJobDescriptions,
+  toggleJobFavorite,
   updateJobDescription,
   type JobDescriptionSummary,
+  type OfferComparison,
 } from "@/shared/api/candidate";
 
 const MAX_DESCRIPTION = 20000;
@@ -20,6 +24,9 @@ export default function JobPage() {
   const [title, setTitle] = useState("");
   const [company, setCompany] = useState("");
   const [description, setDescription] = useState("");
+  const [search, setSearch] = useState("");
+  const [filterMode, setFilterMode] = useState<"all" | "favorites" | "analyzed">("all");
+  const [comparison, setComparison] = useState<{ jobTitle: string; data: OfferComparison } | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -48,6 +55,8 @@ export default function JobPage() {
           company: created.company,
           description_text: created.description_text,
           is_active: created.is_active,
+          is_favorite: created.is_favorite,
+          analysis: created.analysis,
           created_at: created.created_at,
         },
         ...jobs.map((job) => ({ ...job, is_active: job.is_active && !created.is_active })),
@@ -68,8 +77,33 @@ export default function JobPage() {
 
   async function remove(id: string) {
     await deleteJobDescription(id);
-    const remaining = jobs.filter((job) => job.id !== id);
-    setJobs(remaining);
+    setJobs(await listJobDescriptions());
+  }
+
+  async function toggleFavorite(id: string) {
+    const updated = await toggleJobFavorite(id);
+    setJobs(jobs.map((job) => (job.id === id ? { ...job, is_favorite: updated.is_favorite } : job)));
+  }
+
+  async function analyze(id: string) {
+    setError("");
+    try {
+      const updated = await analyzeJobDescription(id);
+      setJobs(jobs.map((job) => (job.id === id ? { ...job, analysis: updated.analysis } : job)));
+      setMessage("Analyse de l’offre terminée.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Analyse impossible.");
+    }
+  }
+
+  async function compare(job: JobDescriptionSummary) {
+    setError("");
+    try {
+      const data = await compareJobDescription(job.id);
+      setComparison({ jobTitle: job.title, data });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Comparaison impossible.");
+    }
   }
 
   async function save(
@@ -89,8 +123,21 @@ export default function JobPage() {
           : job,
       ),
     );
-    setMessage("Offre mise ? jour.");
+    setMessage("Offre mise à jour.");
   }
+
+  const activeJob = jobs.find((job) => job.is_active) ?? null;
+  const query = search.trim().toLowerCase();
+  const filteredJobs = jobs.filter((job) => {
+    if (filterMode === "favorites" && !job.is_favorite) return false;
+    if (filterMode === "analyzed" && !job.analysis) return false;
+    if (!query) return true;
+    return (
+      job.title.toLowerCase().includes(query) ||
+      (job.company ?? "").toLowerCase().includes(query) ||
+      job.description_text.toLowerCase().includes(query)
+    );
+  });
 
   return (
     <div className="container">
@@ -169,18 +216,99 @@ export default function JobPage() {
             <p className="eyebrow">Historique</p>
             <h2>Offres enregistrées</h2>
           </div>
+          {activeJob && (
+            <div className="row">
+              <button type="button" onClick={() => void compare(activeJob)}>
+                Comparer l’offre active ({activeJob.title})
+              </button>
+            </div>
+          )}
         </div>
-        {jobs.length === 0 ? (
-          <p className="muted">Aucune offre enregistrée pour le moment.</p>
+
+        {comparison && (
+          <div className="consent-box" style={{ marginBottom: 18 }}>
+            <div className="row between">
+              <strong>Comparaison &amp; Préparation — {comparison.jobTitle}</strong>
+              <button type="button" className="icon-button" onClick={() => setComparison(null)}>
+                Fermer
+              </button>
+            </div>
+            {comparison.data.preparation_summary && (
+              <p className="intro">{comparison.data.preparation_summary}</p>
+            )}
+            <div className="grid-2">
+              <div>
+                <strong>Compétences présentes</strong>
+                <p className="item-meta">
+                  {comparison.data.matched_skills.map((s) => s.skill).join(", ") || "Aucune détectée"}
+                </p>
+              </div>
+              <div>
+                <strong>Compétences manquantes</strong>
+                <p className="item-meta">
+                  {comparison.data.missing_skills.map((s) => s.skill).join(", ") || "Aucune manquante"}
+                </p>
+              </div>
+            </div>
+            {comparison.data.relevant_experiences.length > 0 && (
+              <p className="item-meta">
+                <strong>Expériences pertinentes :</strong> {comparison.data.relevant_experiences.join(" · ")}
+              </p>
+            )}
+            {comparison.data.improvement_areas.length > 0 && (
+              <p className="item-meta">
+                <strong>Pistes d’amélioration :</strong> {comparison.data.improvement_areas.join(" · ")}
+              </p>
+            )}
+            {(comparison.data.technical_topics.length > 0 || comparison.data.behavioral_topics.length > 0) && (
+              <div className="grid-2">
+                <div>
+                  <strong>Sujets techniques à préparer</strong>
+                  <p className="item-meta">{comparison.data.technical_topics.join(" · ") || "—"}</p>
+                </div>
+                <div>
+                  <strong>Sujets comportementaux</strong>
+                  <p className="item-meta">{comparison.data.behavioral_topics.join(" · ") || "—"}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {jobs.length > 0 && (
+          <div className="field-row" style={{ marginBottom: 14 }}>
+            <input
+              aria-label="Rechercher une offre"
+              placeholder="Rechercher par titre, entreprise ou mot-clé…"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <select
+              aria-label="Filtrer les offres"
+              value={filterMode}
+              onChange={(event) => setFilterMode(event.target.value as typeof filterMode)}
+            >
+              <option value="all">Toutes les offres ({jobs.length})</option>
+              <option value="favorites">Favoris uniquement</option>
+              <option value="analyzed">Offres analysées</option>
+            </select>
+          </div>
+        )}
+
+        {filteredJobs.length === 0 ? (
+          <p className="muted">Aucune offre ne correspond à ce filtre.</p>
         ) : (
           <div className="card-grid">
-            {jobs.map((job) => (
+            {filteredJobs.map((job) => (
               <JobCard
                 key={job.id}
                 job={job}
                 onActivate={() => activate(job.id)}
                 onDelete={() => remove(job.id)}
                 onSave={(input) => save(job.id, input)}
+                onToggleFavorite={() => toggleFavorite(job.id)}
+                onAnalyze={() => analyze(job.id)}
+                onCompare={() => compare(job)}
               />
             ))}
           </div>

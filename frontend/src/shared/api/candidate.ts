@@ -1,4 +1,4 @@
-﻿const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001/api/v1";
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001/api/v1";
 
 export interface Profile {
   id: string;
@@ -49,13 +49,38 @@ export function confirmCvExtraction(id: string): Promise<Profile> {
   return request(`/cv/${id}/confirm`, { method: "POST" });
 }
 
+export function listCvs(): Promise<CvDocument[]> {
+  return request("/cv");
+}
+
+export interface JobAnalysis {
+  required_skills: string[];
+  preferred_skills: string[];
+  responsibilities: string[];
+  required_experience: string;
+  education: string;
+  keywords: string[];
+}
+
 export interface JobDescription {
   id: string;
   title: string;
   company: string | null;
   description_text: string;
   is_active: boolean;
+  is_favorite: boolean;
+  analysis: JobAnalysis | null;
   created_at: string;
+}
+
+export interface OfferComparison {
+  matched_skills: { skill: string; present: boolean; evidence: string }[];
+  missing_skills: { skill: string; present: boolean; evidence: string }[];
+  relevant_experiences: string[];
+  improvement_areas: string[];
+  technical_topics: string[];
+  behavioral_topics: string[];
+  preparation_summary: string;
 }
 
 export type JobDescriptionSummary = JobDescription;
@@ -199,4 +224,16 @@ export function suggestWriting(input: {
   language: "en" | "fr" | "es" | "ar";
 }): Promise<WritingSuggestion> {
   return request("/profile/suggest", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function analyzeJobDescription(id: string): Promise<JobDescription> {
+  return request(`/job-descriptions/${id}/analyze`, { method: "POST" });
+}
+
+export function compareJobDescription(id: string): Promise<OfferComparison> {
+  return request(`/job-descriptions/${id}/comparison`);
+}
+
+export function toggleJobFavorite(id: string): Promise<JobDescription> {
+  return request(`/job-descriptions/${id}/favorite`, { method: "POST" });
 }

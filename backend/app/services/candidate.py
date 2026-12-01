@@ -12,6 +12,7 @@ from app.schemas.candidate import (
     CvExtractionResult,
     EducationEntry,
     ExperienceEntry,
+    JobAnalysis,
     JobDescriptionCreate,
     JobDescriptionResponse,
     JobDescriptionSummary,
@@ -86,6 +87,8 @@ def job_response(job: JobDescription) -> JobDescriptionResponse:
         company=job.company,
         description_text=job.description_text,
         is_active=job.is_active,
+        is_favorite=job.is_favorite,
+        analysis=JobAnalysis.model_validate(job.analysis_json) if job.analysis_json else None,
         created_at=job.created_at,
     )
 
@@ -116,6 +119,8 @@ async def list_job_descriptions(db: AsyncSession, user: User) -> list[JobDescrip
             company=job.company,
             description_text=job.description_text,
             is_active=job.is_active,
+            is_favorite=job.is_favorite,
+            analysis=JobAnalysis.model_validate(job.analysis_json) if job.analysis_json else None,
             created_at=job.created_at,
         )
         for job in rows
@@ -140,6 +145,13 @@ def cv_response(document: CvDocument) -> CvDocumentResponse:
         status=document.status,
         created_at=document.created_at,
     )
+
+
+async def list_cvs(db: AsyncSession, user: User) -> list[CvDocumentResponse]:
+    rows = await db.scalars(
+        select(CvDocument).where(CvDocument.user_id == user.id).order_by(CvDocument.created_at.desc())
+    )
+    return [cv_response(doc) for doc in rows]
 
 
 def extraction_response(extraction: CvExtraction) -> CvExtractionResponse:
