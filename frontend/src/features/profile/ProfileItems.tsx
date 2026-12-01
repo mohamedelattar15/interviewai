@@ -385,7 +385,7 @@ export function CompletenessCard({
       <div className="progress-track" aria-hidden="true">
         <div className="progress-fill" style={{ width: `${percent}%` }} />
       </div>
-      <ul className="list">
+      <ul className="list grid-2" style={{ gap: 10 }}>
         {checks.map((check) => (
           <li key={check.label}>
             <div className="row between">

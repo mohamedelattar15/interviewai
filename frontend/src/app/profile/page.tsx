@@ -149,7 +149,7 @@ export default function ProfilePage() {
         )}
       </section>
 
-      <div className="stack">
+      <div className="split-2">
         <section className="card">
           <div className="section-head">
             <div>
@@ -218,9 +218,10 @@ export default function ProfilePage() {
             </button>
           </div>
         </section>
+      </div>
 
-        {showManual && (
-          <>
+      {showManual && (
+        <div className="stack">
             <section className="card">
               <div className="section-head">
                 <div>
@@ -254,9 +255,8 @@ export default function ProfilePage() {
                 </button>
               </form>
             </section>
-          </>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

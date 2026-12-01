@@ -192,8 +192,9 @@ function WritingAssistant() {
   }
 
   return (
-    <div className="stack">
-      <h3 style={{ margin: 0 }}>Assistant de rédaction</h3>
+    <details className="consent-box">
+      <summary style={{ cursor: "pointer", fontWeight: 700 }}>Assistant de rédaction IA (optionnel)</summary>
+      <div className="stack" style={{ marginTop: 10 }}>
       <p className="item-meta">
         Propose une reformulation à partir de votre texte. Aucune qualification, date ou compétence
         n’est inventée.
@@ -237,6 +238,7 @@ function WritingAssistant() {
           </button>
         </div>
       )}
-    </div>
+      </div>
+    </details>
   );
 }
