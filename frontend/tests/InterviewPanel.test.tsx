@@ -85,4 +85,75 @@ describe("InterviewPanel", () => {
     expect(submit.mock.calls[0][1].event_id).toBe(submit.mock.calls[1][1].event_id);
     expect(await screen.findByText("Terminé.")).toBeInTheDocument();
   });
+
+  it("shows contextual recommendations for active job skills, interrupted sessions, and recent reports", async () => {
+    mockVoice(true, true);
+    vi.spyOn(candidate, "listJobDescriptions").mockResolvedValue([
+      {
+        id: "job-1",
+        title: "Backend Engineer",
+        company: "Acme",
+        description_text: "Build FastAPI services.",
+        is_active: true,
+        is_favorite: false,
+        analysis: {
+          required_skills: ["Python", "FastAPI"],
+          preferred_skills: [],
+          responsibilities: [],
+          required_experience: "",
+          education: "",
+          keywords: [],
+        },
+        created_at: "2026-12-01T00:00:00Z",
+      },
+    ]);
+    vi.spyOn(candidate, "getProfile").mockResolvedValue({
+      id: "user-1",
+      headline: "Dev Python",
+      skills: ["Python"],
+      experience: [],
+      education: [],
+      projects: [],
+      updated_at: null,
+    });
+    vi.spyOn(api, "listInterviews").mockResolvedValue([
+      {
+        id: "active-1",
+        status: "active",
+        language: "fr",
+        interview_type: "technical",
+        difficulty: "intermediate",
+        max_questions: 3,
+        created_at: "2026-12-01T00:00:00Z",
+        started_at: "2026-12-01T00:00:00Z",
+        finished_at: null,
+      },
+      {
+        id: "done-1",
+        status: "complete",
+        language: "fr",
+        interview_type: "technical",
+        difficulty: "intermediate",
+        max_questions: 3,
+        created_at: "2026-11-30T00:00:00Z",
+        started_at: "2026-11-30T00:00:00Z",
+        finished_at: "2026-11-30T00:10:00Z",
+      },
+    ]);
+    vi.spyOn(api, "getReport").mockResolvedValue({
+      session_id: "done-1",
+      summary: "Bon entraînement.",
+      strengths: ["Clarté"],
+      improvement_areas: ["Exemples chiffrés"],
+      practice_suggestions: [],
+      per_question: [],
+      limitations: [],
+      missing_evaluations: 0,
+    });
+
+    render(<InterviewPanel language="fr" />);
+    expect(await screen.findByText(/Reprendre l’entretien interrompu/)).toBeInTheDocument();
+    expect(screen.getByText(/Python · FastAPI/)).toBeInTheDocument();
+    expect(screen.getByText(/Exemples chiffrés/)).toBeInTheDocument();
+  });
 });
