@@ -1,4 +1,4 @@
-"""Run the authenticated application API on the Windows-compatible loop."""
+"""Run the local application API on the Windows-compatible loop."""
 
 import asyncio
 import sys

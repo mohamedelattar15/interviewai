@@ -103,7 +103,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const body = (await response.json().catch(() => null)) as
       | { error?: { message?: string }; detail?: string | { msg?: string }[] }
       | null;
-    if (response.status === 401) throw new Error("Connectez-vous pour accéder à votre profil.");
+    if (response.status === 401) throw new Error("L’API refuse l’accès au profil. Vérifiez le mode personnel.");
     if (response.status === 422) throw new Error("Vérifiez les longueurs des champs saisis.");
     const detail = Array.isArray(body?.detail) ? body?.detail[0]?.msg : body?.detail;
     throw new Error(body?.error?.message ?? detail ?? "La demande n’a pas abouti.");
@@ -150,7 +150,7 @@ export async function uploadCv(file: File): Promise<CvDocument> {
     throw new Error("Impossible de joindre l’API. Vérifiez que le backend est démarré.");
   }
   if (!response.ok) {
-    if (response.status === 401) throw new Error("Connectez-vous pour envoyer un CV.");
+    if (response.status === 401) throw new Error("L’API refuse l’envoi du CV. Vérifiez le mode personnel.");
     const payload = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
     throw new Error(payload?.error?.message ?? "Le fichier CV est refusé.");
   }

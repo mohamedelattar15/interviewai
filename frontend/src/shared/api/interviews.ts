@@ -42,7 +42,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       | { error?: { message?: string }; detail?: string }
       | null;
     if (response.status === 401) {
-      throw new Error("Connectez-vous pour démarrer un entretien.");
+      throw new Error("L’API refuse l’accès. Vérifiez que le mode personnel est activé.");
     }
     throw new Error(body?.error?.message ?? body?.detail ?? "Le serveur ne répond pas pour le moment.");
   }

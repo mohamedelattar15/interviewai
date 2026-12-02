@@ -16,10 +16,20 @@ import {
   type JobDescriptionSummary,
   type OfferComparison,
 } from "@/shared/api/candidate";
+import { ListLayoutPicker, PageSlice, ViewPicker } from "@/shared/ui/PageViews";
+import { useDisplayPreferences } from "@/shared/ui/displayPreferences";
+import { InlineMessage } from "@/shared/ui/PageState";
+
+const VIEWS = [
+  { id: "saved", label: "Offres enregistrées" },
+  { id: "new", label: "Ajouter une offre" },
+  { id: "comparison", label: "Comparaison" },
+] as const;
 
 const MAX_DESCRIPTION = 20000;
 
 export default function JobPage() {
+  const { listLayout } = useDisplayPreferences();
   const [jobs, setJobs] = useState<JobDescriptionSummary[]>([]);
   const [title, setTitle] = useState("");
   const [company, setCompany] = useState("");
@@ -29,6 +39,7 @@ export default function JobPage() {
   const [comparison, setComparison] = useState<{ jobTitle: string; data: OfferComparison } | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("saved");
 
   useEffect(() => {
     void listJobDescriptions()
@@ -64,6 +75,7 @@ export default function JobPage() {
       setTitle("");
       setCompany("");
       setDescription("");
+      setView("saved");
       setMessage("Offre enregistrée. L’entretien utilisera la plus récente.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Enregistrement impossible.");
@@ -101,6 +113,7 @@ export default function JobPage() {
     try {
       const data = await compareJobDescription(job.id);
       setComparison({ jobTitle: job.title, data });
+      setView("comparison");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Comparaison impossible.");
     }
@@ -140,30 +153,36 @@ export default function JobPage() {
   });
 
   return (
-    <div className="container">
+    <div className="container compact">
       <section className="card">
         <div className="page-title">
           <div>
-            <p className="eyebrow">Poste visé</p>
             <h1>L’offre d’emploi</h1>
-            <p className="intro">L’IA utilise cette annonce pour cibler ses questions.</p>
           </div>
           <Link className="button primary" href="/">
             Passer à l’entretien →
           </Link>
         </div>
+        <div className="section-controls">
+          <ViewPicker
+            label="Sections des offres"
+            options={comparison ? VIEWS : VIEWS.slice(0, 2)}
+            value={view}
+            onChange={setView}
+          />
+          {view === "saved" && <ListLayoutPicker value={listLayout} />}
+        </div>
         {(error || message) && (
           <div className="stack" style={{ marginTop: 16 }}>
-            {error && <p className="notice" role="alert">{error}</p>}
-            {message && <p className="success-note" role="status">{message}</p>}
+            {error && <InlineMessage tone="error">{error}</InlineMessage>}
+            {message && <InlineMessage tone="success">{message}</InlineMessage>}
           </div>
         )}
       </section>
 
-      <section className="card">
+      <section className="card" hidden={view !== "new"}>
         <div className="section-head">
           <div>
-            <p className="eyebrow">Nouvelle offre</p>
             <h2>Coller l’annonce</h2>
           </div>
         </div>
@@ -199,7 +218,7 @@ export default function JobPage() {
           <textarea
             id="description"
             required
-            rows={10}
+            rows={5}
             minLength={20}
             maxLength={20000}
             placeholder="Collez ici l’annonce complète…"
@@ -210,10 +229,9 @@ export default function JobPage() {
         </form>
       </section>
 
-      <section className="card">
-        <div className="section-head">
+      <section className="card" hidden={view === "new"}>
+        {view === "saved" && <div className="section-head">
           <div>
-            <p className="eyebrow">Historique</p>
             <h2>Offres enregistrées</h2>
           </div>
           {activeJob && (
@@ -223,14 +241,14 @@ export default function JobPage() {
               </button>
             </div>
           )}
-        </div>
+        </div>}
 
-        {comparison && (
-          <div className="consent-box" style={{ marginBottom: 18 }}>
+        {comparison && view === "comparison" && (
+          <div className="stack">
             <div className="row between">
               <strong>Comparaison &amp; Préparation — {comparison.jobTitle}</strong>
-              <button type="button" className="icon-button" onClick={() => setComparison(null)}>
-                Fermer
+              <button type="button" className="icon-button" onClick={() => setView("saved")}>
+                Retour aux offres
               </button>
             </div>
             {comparison.data.preparation_summary && (
@@ -275,6 +293,7 @@ export default function JobPage() {
           </div>
         )}
 
+        <div hidden={view !== "saved"}>
         {jobs.length > 0 && (
           <div className="field-row" style={{ marginBottom: 14 }}>
             <input
@@ -296,10 +315,11 @@ export default function JobPage() {
         )}
 
         {filteredJobs.length === 0 ? (
-          <p className="muted">Aucune offre ne correspond à ce filtre.</p>
+          <p className="muted">{jobs.length ? "Aucune offre ne correspond à ce filtre." : "Aucune offre enregistrée."}</p>
         ) : (
-          <div className="card-grid">
-            {filteredJobs.map((job) => (
+          <PageSlice key={`${query}:${filterMode}`} items={filteredJobs} size={3} label="Pages des offres">{(visible) => (
+          <div className="card-grid" data-list-layout={listLayout}>
+            {visible.map((job) => (
               <JobCard
                 key={job.id}
                 job={job}
@@ -312,7 +332,9 @@ export default function JobPage() {
               />
             ))}
           </div>
+          )}</PageSlice>
         )}
+        </div>
       </section>
     </div>
   );

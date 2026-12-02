@@ -1,5 +1,5 @@
-import { AuthForm } from "@/features/auth/AuthForm";
+import { redirect } from "next/navigation";
 
-export default function LoginPage() {
-  return <AuthForm mode="login" />;
+export default function LegacyAccountRoute() {
+  redirect("/");
 }

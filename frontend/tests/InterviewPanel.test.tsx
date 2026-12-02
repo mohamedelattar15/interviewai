@@ -113,7 +113,6 @@ describe("InterviewPanel", () => {
         turn: { ...turn, kind: "closing", text: "Entretien clos." },
         progress: { question_index: 5, max_questions: 8 },
       });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const user = userEvent.setup();
     render(<InterviewPanel language="fr" resumeId="interview-5" />);
 
@@ -124,10 +123,19 @@ describe("InterviewPanel", () => {
     const draft = screen.getByLabelText("Votre réponse");
     await user.type(draft, "Ma réponse en cours.");
     await user.click(screen.getByRole("button", { name: "Terminer" }));
+    const dialog = screen.getByRole("dialog", { name: "Terminer l’entretien ?" });
+    expect(dialog).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(end).not.toHaveBeenCalled();
+    expect(draft).toHaveValue("Ma réponse en cours.");
+
+    await user.click(screen.getByRole("button", { name: "Terminer" }));
+    await user.click(screen.getByRole("button", { name: "Terminer l’entretien" }));
     expect(await screen.findByText("API indisponible.")).toBeInTheDocument();
     expect(draft).toHaveValue("Ma réponse en cours.");
 
     await user.click(screen.getByRole("button", { name: "Terminer" }));
+    await user.click(screen.getByRole("button", { name: "Terminer l’entretien" }));
     expect(await screen.findByText("Entretien clos.")).toBeInTheDocument();
     expect(end.mock.calls).toEqual([["interview-5"], ["interview-5"]]);
     expect(screen.getByRole("link", { name: /historique/i })).toHaveAttribute(
@@ -202,7 +210,10 @@ describe("InterviewPanel", () => {
 
     render(<InterviewPanel language="fr" />);
     expect(await screen.findByText(/Reprendre l’entretien interrompu/)).toBeInTheDocument();
-    expect(screen.getByText(/Python · FastAPI/)).toBeInTheDocument();
-    expect(screen.getByText(/Exemples chiffrés/)).toBeInTheDocument();
+    const details = screen.getByText("Détails de préparation");
+    expect(details.closest("details")).not.toHaveAttribute("open");
+    await userEvent.click(details);
+    expect(screen.getByText(/Python · FastAPI/)).toBeVisible();
+    expect(screen.getByText(/Exemples chiffrés/)).toBeVisible();
   });
 });

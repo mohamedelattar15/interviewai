@@ -2,8 +2,6 @@
 
 AI-powered interview practice: voice or typed interviews, CV-based profile, AI evaluation and a personal usage dashboard.
 
-**[Guide des pages et fonctionnalit?s](docs/PAGES.md)** ? what each page contains and does.
-
 The legacy `spike/` prototype is kept for reference only; the application lives in `backend/` and `frontend/`.
 
 ## Start the Phase 0 prototype
@@ -27,11 +25,11 @@ Prerequisites: Python 3.11+, Node.js 20.9+, npm, a DeepSeek API key, and a brows
 
 The spike uses PostgreSQL for interview metadata, answer-event idempotency and LangGraph checkpoints. It is still an isolated prototype and must not be used for real candidate data.
 
-## Start the Phase 1 foundation
+## Start InterviewAI in personal mode
 
-This separate application path provides PostgreSQL migrations and account registration/login. Start PostgreSQL using the earlier Docker command, then from the repository root:
+Start PostgreSQL with `docker compose up -d db` from the repository root.
 
-Copy `.env.example` to `.env` before starting the backend. Add your DeepSeek key to `DEEPSEEK_API_KEY` in this root `.env`; the key stays server-side.
+If the root `.env` does not exist, copy `.env.example`. For personal use, keep `APP_ENV=development` and `LOCAL_NO_AUTH=true`. Add your DeepSeek key to `DEEPSEEK_API_KEY` in the root `.env`.
 
 ```powershell
 Set-Location .\backend
@@ -44,7 +42,9 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe run_dev.py
 ```
 
-In another terminal, run the frontend with `npm run dev` from `frontend/`. Open `/register`, then sign in at `/login`; the protected `/account` page checks the server session. The Phase 1 API runs on `http://localhost:8001`, alongside the Phase 0 spike API on port 8000. Copy `.env.example` to `.env` first and replace `AUTH_SECRET_KEY` with a random value for any non-local environment.
+In another terminal, run `npm run dev` from `frontend/` and open `http://localhost:3000`. The personal mode opens the interview directly and stores its data under a technical local profile. Sessions recorded under a previous account remain in PostgreSQL under that account.
+
+The local API listens on `127.0.0.1:8001`. Keep it on loopback in personal mode. Write requests must come from `FRONTEND_URL`, which defaults to `http://localhost:3000`. The **Paramètres** page saves display and interview preferences in the current browser.
 
 Frontend component tests use Vitest and Testing Library: run `npm test` from `frontend/`. They cover the interview pre-flight fallback and answer retry with the same `event_id`.
 
@@ -54,10 +54,8 @@ Docker Compose runs PostgreSQL only; the app processes run directly on the host 
 
 ## Project documentation
 
-- [`docs/PAGES.md`](docs/PAGES.md): page-by-page features and limits.
-- [`docs/README (4).md`](docs/README%20(4).md): product and technology overview.
-- [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md): file organization rules.
-- [`docs/DEVELOPMENT_ROADMAP.md`](docs/DEVELOPMENT_ROADMAP.md): phases and acceptance criteria.
-- [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md): local login approach, cookie behavior and current limits.
-- [`docs/BROWSER_MATRIX.md`](docs/BROWSER_MATRIX.md): manual voice verification per browser.
+- [Architecture](docs/architecture.md)
+- [Current state](docs/current-state.md)
+- [Technical decisions](docs/decisions.md)
+- [Frontend design guide](FrontSkills.md)
 - [`prompts/README.md`](prompts/README.md): implementation prompt library.

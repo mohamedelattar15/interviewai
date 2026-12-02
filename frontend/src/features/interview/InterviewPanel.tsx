@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { InterviewSessionView } from "./InterviewSessionView";
 import { InterviewSetup, type InterviewStatus } from "./InterviewSetup";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import {
   getConsent,
   getProfile,
@@ -44,13 +45,16 @@ type PendingAnswer = Parameters<typeof submitAnswer>[1];
 
 export function InterviewPanel({
   language,
+  onLanguageChange,
   resumeId,
 }: {
   language: Language;
+  onLanguageChange?: (language: Language) => void;
   resumeId?: string | null;
 }) {
   const [status, setStatus] = useState<InterviewStatus>(resumeId ? "starting" : "idle");
   const [turn, setTurn] = useState<InterviewTurn | null>(null);
+  const [showFinishDialog, setShowFinishDialog] = useState(false);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [maxQuestions, setMaxQuestions] = useState(3);
   const [interviewType, setInterviewType] = useState<InterviewType>("technical");
@@ -207,16 +211,23 @@ export function InterviewPanel({
     void sendPendingAnswer();
   }
 
+  function requestFinish() {
+    if (!sessionId.current || busy) return;
+    if (confirmedTranscript.trim() || status === "listening") {
+      if (status === "listening") {
+        stopListening();
+        setStatus("reviewing");
+      }
+      setShowFinishDialog(true);
+      return;
+    }
+    void finishInterview();
+  }
+
   async function finishInterview() {
     const id = sessionId.current;
     if (!id || busy) return;
-    const hasWork = Boolean(confirmedTranscript.trim()) || status === "listening";
-    if (
-      hasWork &&
-      !window.confirm("Terminer l’entretien ? La réponse en cours ne sera pas envoyée.")
-    ) {
-      return;
-    }
+    setShowFinishDialog(false);
     stopListening();
     setStatus("ending");
     setError("");
@@ -325,7 +336,7 @@ export function InterviewPanel({
         setError(
           cause instanceof Error
             ? cause.message
-            : "Impossible de charger l’avis de confidentialité. Connectez-vous puis rechargez la page.",
+            : "Impossible de charger l’avis de confidentialité. Rechargez la page.",
         );
       });
   }, [resumeId]);
@@ -372,6 +383,7 @@ export function InterviewPanel({
         resumableId={resumableId}
         recentImprovements={recentImprovements}
         language={language}
+        onLanguageChange={onLanguageChange}
         interviewType={interviewType}
         difficulty={difficulty}
         maxQuestions={maxQuestions}
@@ -386,6 +398,7 @@ export function InterviewPanel({
   }
 
   return (
+    <>
     <InterviewSessionView
       turn={turn}
       status={status}
@@ -410,15 +423,27 @@ export function InterviewPanel({
       }}
       onConfirm={confirmAnswer}
       onRetryPending={() => void sendPendingAnswer()}
-      onFinish={() => void finishInterview()}
+      onFinish={requestFinish}
       finishedActions={status === "finished" && (
-        <div className="actions">
-          <Link href={`/history?session=${sessionId.current}`}>Voir l’entretien dans l’historique</Link>
+        <>
+          <Link className="button primary" href={`/history?session=${sessionId.current}`}>
+            Voir l’entretien dans l’historique
+          </Link>
           {resumeId ? <Link href="/">Nouvel entretien</Link> : (
             <button onClick={resetInterview}>Nouvel entretien</button>
           )}
-        </div>
+        </>
       )}
     />
+      {showFinishDialog && (
+        <ConfirmDialog
+          title="Terminer l’entretien ?"
+          description="La réponse en cours ne sera pas envoyée."
+          confirmLabel="Terminer l’entretien"
+          onCancel={() => setShowFinishDialog(false)}
+          onConfirm={() => void finishInterview()}
+        />
+      )}
+    </>
   );
 }

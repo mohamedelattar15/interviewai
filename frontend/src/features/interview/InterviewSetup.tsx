@@ -32,6 +32,7 @@ export function InterviewSetup({
   resumableId = null,
   recentImprovements = [],
   language,
+  onLanguageChange,
   interviewType,
   difficulty,
   maxQuestions,
@@ -56,6 +57,7 @@ export function InterviewSetup({
   resumableId?: string | null;
   recentImprovements?: string[];
   language: Language;
+  onLanguageChange?: (language: Language) => void;
   interviewType: InterviewType;
   difficulty: Difficulty;
   maxQuestions: number;
@@ -67,70 +69,19 @@ export function InterviewSetup({
   onStart: () => Promise<void>;
 }) {
   return (
-    <div className="stack" style={{ marginTop: 20 }}>
-      <p className="notice">
+    <div className="interview-setup">
+      <div className="page-title">
+        <h1>Votre prochain entretien</h1>
+      </div>
+      <p className="muted interview-voice-note">
         {!capabilities
           ? "Vérification des capacités du navigateur…"
           : capabilities.recognition
-            ? "Reconnaissance vocale disponible."
+            ? "Répondez à l’oral ou par écrit."
             : "Reconnaissance vocale indisponible : répondez par écrit."}{" "}
-        {capabilities &&
-          (capabilities.voice
-            ? "Les questions seront lues à voix haute."
-            : "Aucune voix détectée : les questions seront affichées à l’écrit.")}
+        {capabilities && !capabilities.voice && "Aucune voix détectée : les questions seront affichées à l’écrit."}
+        {capabilities?.recognition && " Certains navigateurs transmettent l’audio à leur service vocal."}
       </p>
-      <p className="muted">
-        Certains navigateurs envoient l’audio de reconnaissance à un service distant. L’entretien est
-        tour par tour : la question suivante arrive après chaque réponse confirmée.
-      </p>
-      <div className="recap">
-        <h3>Récapitulatif de préparation</h3>
-        <dl className="recap-list">
-          <div>
-            <dt>Offre visée</dt>
-            <dd>{activeJob ?? "Aucune offre active"}</dd>
-          </div>
-          <div>
-            <dt>Type</dt>
-            <dd>{TYPE_LABELS[interviewType]}</dd>
-          </div>
-          <div>
-            <dt>Niveau</dt>
-            <dd>{DIFFICULTY_LABELS[difficulty]}</dd>
-          </div>
-          <div>
-            <dt>Langue</dt>
-            <dd>{LANGUAGE_LABELS[language]}</dd>
-          </div>
-          <div>
-            <dt>Profil</dt>
-            <dd>{profileSummary ? `${profileSummary.slice(0, 140)}…` : "Profil vide"}</dd>
-          </div>
-        </dl>
-        {(hasProfileContext === false || jobsCount === 0) && (
-          <p className="notice">
-            Informations manquantes : {hasProfileContext === false ? "profil" : "offre"}. L’entretien reste
-            possible, mais les questions seront moins ciblées. Complétez-les dans{" "}
-            <Link href="/profile">Profil &amp; CV</Link> ou <Link href="/job">Offre</Link>.
-          </p>
-        )}
-        {resumableId && (
-          <p className="notice">
-            Un entretien est déjà en cours.{" "}
-            <Link href={`/?resume=${resumableId}`}>Reprendre l’entretien interrompu →</Link>
-          </p>
-        )}
-        {activeJobSkills.length > 0 && (
-          <p className="item-meta" style={{ marginTop: 8 }}>
-            <strong>Compétences clés de l’offre à préparer :</strong> {activeJobSkills.join(" · ")}
-          </p>
-        )}
-        {recentImprovements.length > 0 && (
-          <p className="item-meta" style={{ marginTop: 6 }}>
-            <strong>Axes à retravailler (dernier rapport) :</strong> {recentImprovements.join(" · ")}
-          </p>
-        )}
-      </div>
       {consent && consent.processing !== "granted" && (
         <div className="consent-box">
           <strong>Avis de confidentialité</strong>
@@ -153,7 +104,23 @@ export function InterviewSetup({
           </div>
         </div>
       )}
-      <div className="field-row">
+      <div className="field-row interview-fields">
+        {onLanguageChange && (
+          <div>
+            <label htmlFor="language">Langue</label>
+            <div className="field-frame">
+              <select
+                id="language"
+                value={language}
+                onChange={(event) => onLanguageChange(event.target.value as Language)}
+                disabled={busy}
+              >
+                <option value="fr">Français</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+          </div>
+        )}
         <div>
           <label htmlFor="interview-type">Type d’entretien</label>
           <div className="field-frame">
@@ -203,30 +170,41 @@ export function InterviewSetup({
         <button className="primary" onClick={() => void onStart()} disabled={busy || consentPending}>
           {status === "starting" ? "Préparation…" : "Commencer l’entretien"}
         </button>
+        {resumableId && <Link href={`/?resume=${resumableId}`}>Reprendre l’entretien interrompu</Link>}
       </div>
       {error && <p className="notice" role="status">{error}</p>}
+      <details className="recap">
+        <summary>Détails de préparation</summary>
+        <dl className="recap-list">
+          <div>
+            <dt>Offre visée</dt>
+            <dd>{activeJob ?? "Aucune offre active"}</dd>
+          </div>
+          <div>
+            <dt>Profil</dt>
+            <dd>{profileSummary || "Profil vide"}</dd>
+          </div>
+        </dl>
+        {(hasProfileContext === false || jobsCount === 0) && (
+          <p className="muted">
+            Complétez votre <Link href="/profile">profil</Link> ou ajoutez une{" "}
+            <Link href="/job">offre</Link> pour obtenir des questions plus ciblées.
+          </p>
+        )}
+        {activeJobSkills.length > 0 && (
+          <p className="item-meta">
+            <strong>Compétences clés de l’offre à préparer :</strong> {activeJobSkills.join(" · ")}
+          </p>
+        )}
+        {recentImprovements.length > 0 && (
+          <p className="item-meta">
+            <strong>Axes à retravailler (dernier rapport) :</strong> {recentImprovements.join(" · ")}
+          </p>
+        )}
+      </details>
     </div>
   );
 }
-
-const TYPE_LABELS: Record<InterviewType, string> = {
-  technical: "Technique",
-  hr: "RH / motivation",
-  behavioral: "Comportemental",
-};
-
-const DIFFICULTY_LABELS: Record<Difficulty, string> = {
-  beginner: "Débutant",
-  intermediate: "Intermédiaire",
-  advanced: "Avancé",
-};
-
-const LANGUAGE_LABELS: Record<Language, string> = {
-  fr: "Français",
-  en: "English",
-  es: "Español",
-  ar: "العربية",
-};
 
 export const STATUS_LABELS: Record<InterviewStatus, string> = {
   idle: "Prêt",

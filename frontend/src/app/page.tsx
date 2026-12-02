@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 
 import { InterviewPanel } from "@/features/interview/InterviewPanel";
 import type { Language } from "@/shared/api/interviews";
+import { useDisplayPreferences } from "@/shared/ui/displayPreferences";
 
 export default function HomePage() {
   return (
@@ -15,35 +16,19 @@ export default function HomePage() {
 }
 
 function InterviewHome() {
-  const [language, setLanguage] = useState<Language>("fr");
+  const [language, setLanguage] = useState<Language | null>(null);
+  const { interviewLanguage } = useDisplayPreferences();
   const resumeId = useSearchParams().get("resume");
 
   return (
     <div className="container">
       <section className="card">
-        <div className="page-title">
-          <div>
-            <p className="eyebrow">Entraînement</p>
-            <h1>Votre prochain entretien</h1>
-            <p className="intro">
-              Une question à la fois. Relisez votre réponse avant chaque envoi.
-            </p>
-          </div>
-          {!resumeId && (
-            <div className="stack">
-              <label className="muted" htmlFor="language">Langue</label>
-              <select
-                id="language"
-                value={language}
-                onChange={(event) => setLanguage(event.target.value as Language)}
-              >
-                <option value="fr">Français</option>
-                <option value="en">English</option>
-              </select>
-            </div>
-          )}
-        </div>
-        <InterviewPanel key={resumeId ?? "new"} language={language} resumeId={resumeId} />
+        <InterviewPanel
+          key={resumeId ?? "new"}
+          language={language ?? interviewLanguage}
+          onLanguageChange={setLanguage}
+          resumeId={resumeId}
+        />
       </section>
     </div>
   );

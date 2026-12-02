@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { getUsageRequests, getUsageSummary, type UsageRequest, type UsageSummary } from "@/shared/api/admin";
+import { PageSlice } from "@/shared/ui/PageViews";
 
 export default function LlmObservabilityPage() {
   const [summary, setSummary] = useState<UsageSummary | null>(null);
@@ -21,7 +22,7 @@ export default function LlmObservabilityPage() {
   }, [days]);
 
   return (
-    <div className="container">
+    <div className="container compact">
       <section className="card">
         <p className="eyebrow">Observabilité LLM</p>
         <h1>Usage et coûts estimés</h1>
@@ -78,8 +79,9 @@ export default function LlmObservabilityPage() {
       {requests.length > 0 && (
         <section className="card">
           <h2>Derniers appels</h2>
+          <PageSlice key={days} items={requests} size={5} label="Pages des appels">{(visible) => (
           <ul className="list">
-            {requests.map((request) => (
+            {visible.map((request) => (
               <li key={request.request_id}>
                 <span className="row between">
                   <strong>{request.task}</strong>
@@ -93,6 +95,7 @@ export default function LlmObservabilityPage() {
               </li>
             ))}
           </ul>
+          )}</PageSlice>
         </section>
       )}
     </div>

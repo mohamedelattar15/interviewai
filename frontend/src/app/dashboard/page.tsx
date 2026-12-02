@@ -8,6 +8,21 @@ import {
   type UsageDashboard,
   type UsageRequest,
 } from "@/shared/api/usage";
+import { PageSlice, ViewPicker } from "@/shared/ui/PageViews";
+import { InlineMessage } from "@/shared/ui/PageState";
+
+const VIEWS = [
+  { id: "overview", label: "Aperçu" },
+  { id: "charts", label: "Tendances" },
+  { id: "requests", label: "Requêtes" },
+  { id: "models", label: "Modèles" },
+] as const;
+
+const CHARTS = [
+  { id: "requests", label: "Requêtes" },
+  { id: "tokens", label: "Tokens" },
+  { id: "cost", label: "Coût estimé" },
+] as const;
 
 const RANGES = [
   { label: "Aujourd’hui", days: 1 },
@@ -57,13 +72,15 @@ function Bars({ points }: { points: { label: string; input: number; output: numb
   const max = Math.max(...points.map((point) => point.input + point.output), 1);
   return (
     <div className="bars">
-      {points.map((point) => (
+      {points.map((point, index) => (
         <div className="bar-column" key={point.label} title={`${point.label} · ${point.input} entrée / ${point.output} sortie`}>
           <div className="bar-stack" style={{ height: `${((point.input + point.output) / max) * 100}%` }}>
             <div className="bar-output" style={{ flex: point.output || 0 }} />
             <div className="bar-input" style={{ flex: point.input || 0 }} />
           </div>
-          <span className="bar-label">{point.label.slice(5)}</span>
+          <span className="bar-label" aria-hidden="true">
+            {index % Math.ceil(points.length / 5) === 0 ? point.label.slice(5) : ""}
+          </span>
         </div>
       ))}
     </div>
@@ -77,6 +94,8 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [requests, setRequests] = useState<UsageRequest[]>([]);
+  const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("overview");
+  const [chart, setChart] = useState<(typeof CHARTS)[number]["id"]>("requests");
 
   useEffect(() => {
     setLoading(true);
@@ -102,13 +121,11 @@ export default function DashboardPage() {
   }));
 
   return (
-    <div className="container wide">
+    <div className="container wide compact">
       <section className="card">
         <div className="interview-head">
           <div>
-            <p className="eyebrow">Dashboard</p>
             <h1>Usage de l’IA</h1>
-            <p className="intro">Suivez vos appels, vos tokens, vos coûts estimés et la fiabilité de l’API.</p>
           </div>
           <div className="stack">
             <div className="row" role="group" aria-label="Période">
@@ -116,6 +133,7 @@ export default function DashboardPage() {
                 <button
                   key={range.days}
                   className={days === range.days ? "primary" : ""}
+                  aria-pressed={days === range.days}
                   onClick={() => setDays(range.days)}
                 >
                   {range.label}
@@ -127,14 +145,17 @@ export default function DashboardPage() {
             </span>
           </div>
         </div>
-        {error && <p className="notice" role="alert">{error}</p>}
+        <div className="workspace-toolbar" style={{ marginTop: 12 }}>
+          <ViewPicker label="Vue des statistiques" options={VIEWS} value={view} onChange={setView} />
+        </div>
+        {error && <InlineMessage tone="error">{error}</InlineMessage>}
       </section>
 
-      {loading && !data && <p className="muted">Chargement des statistiques…</p>}
+      {loading && !data && <InlineMessage>Chargement des statistiques…</InlineMessage>}
 
       {data && (
         <>
-          <section className="card">
+          {view === "overview" && <section className="card">
             <h2>Indicateurs</h2>
             <dl className="kpi-list">
               <div className="kpi-row">
@@ -170,81 +191,74 @@ export default function DashboardPage() {
                 <span className="item-meta">{formatNumber(totals?.failures ?? 0)} échec(s)</span>
               </div>
             </dl>
-          </section>
+          </section>}
 
-          {series.length === 0 ? (
+          {view === "charts" && (series.length === 0 ? (
             <section className="card">
               <p className="muted">Aucun appel enregistré sur cette période. Lancez un entretien ou analysez un CV.</p>
             </section>
           ) : (
-            <section className="dashboard-grid">
-              <div className="card dashboard-chart">
+            <section className="card usage-chart">
+              <ViewPicker label="Graphique affiché" options={CHARTS} value={chart} onChange={setChart} />
+              {chart === "requests" && <div>
                 <h2>Requêtes dans le temps</h2>
-                <Sparkline points={series.map((point) => point.requests)} color="#15705a" />
-              </div>
-              <div className="card dashboard-chart">
+                <Sparkline points={series.map((point) => point.requests)} color="var(--green)" />
+              </div>}
+              {chart === "tokens" && <div>
                 <h2>Tokens par période</h2>
                 <p className="item-meta">
                   <span className="legend legend-input" /> entrée · <span className="legend legend-output" /> sortie
                 </p>
                 <Bars points={points} />
-              </div>
-              <div className="card dashboard-chart">
+              </div>}
+              {chart === "cost" && <div>
                 <h2>Coût estimé dans le temps</h2>
-                <Sparkline points={series.map((point) => point.estimated_cost)} color="#8a5a00" />
-              </div>
+                <Sparkline points={series.map((point) => point.estimated_cost)} color="var(--amber)" />
+              </div>}
             </section>
-          )}
+          ))}
 
-          <section className="card">
+          {view === "requests" && <section className="card">
             <h2>Requêtes récentes</h2>
             {requests.length === 0 ? (
-              <p className="muted">Aucune requête sur la période.</p>
+              <InlineMessage>Aucune requête sur la période.</InlineMessage>
             ) : (
-              <div className="table-scroll">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Tâche</th>
-                      <th>Modèle</th>
-                      <th>Entrée</th>
-                      <th>Sortie</th>
-                      <th>Latence</th>
-                      <th>Coût</th>
-                      <th>Statut</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {requests.map((request, position) => (
-                      <tr key={`${request.created_at}-${position}`}>
-                        <td>{new Date(request.created_at).toLocaleString("fr-FR")}</td>
-                        <td>{request.task}</td>
-                        <td>{request.model_name}</td>
-                        <td>{formatNumber(request.input_tokens)}</td>
-                        <td>{formatNumber(request.output_tokens)}</td>
-                        <td>{request.latency_ms === null ? "—" : `${formatNumber(request.latency_ms)} ms`}</td>
-                        <td>{formatCost(request.estimated_cost)}</td>
-                        <td>
-                          <span className={`badge${request.status === "ok" ? "" : " badge-error"}`}>
-                            {request.status === "ok" ? "Succès" : "Échec"}
-                          </span>
-                        </td>
-                      </tr>
+              <PageSlice key={days} items={requests} size={5} label="Pages des requêtes">
+                {(visible) => (
+                  <ul className="request-list">
+                    {visible.map((request, position) => (
+                      <li key={`${request.created_at}-${position}`}>
+                        <details className="recap">
+                          <summary>
+                            {request.task} · {new Date(request.created_at).toLocaleString("fr-FR")}{" "}
+                            <span className={`badge${request.status === "ok" ? "" : " badge-error"}`}>
+                              {request.status === "ok" ? "Succès" : "Échec"}
+                            </span>
+                          </summary>
+                          <dl className="recap-list">
+                            <div><dt>Modèle</dt><dd>{request.model_name}</dd></div>
+                            <div><dt>Entrée</dt><dd>{formatNumber(request.input_tokens)}</dd></div>
+                            <div><dt>Sortie</dt><dd>{formatNumber(request.output_tokens)}</dd></div>
+                            <div><dt>Latence</dt><dd>{request.latency_ms === null ? "—" : `${formatNumber(request.latency_ms)} ms`}</dd></div>
+                            <div><dt>Coût estimé</dt><dd>{formatCost(request.estimated_cost)}</dd></div>
+                          </dl>
+                        </details>
+                      </li>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </ul>
+                )}
+              </PageSlice>
             )}
-          </section>
+          </section>}
 
-          <section className="card">
+          {view === "models" && <section className="card">
             <h2>Par modèle</h2>
             {data.by_model.length === 0 ? (
               <p className="muted">Aucun modèle utilisé sur la période.</p>
             ) : (
+              <PageSlice items={data.by_model} size={5} label="Pages des modèles">{(visible) => (
               <ul className="list">
-                {data.by_model.map((model) => (
+                {visible.map((model) => (
                   <li key={model.model}>
                     <div className="row between">
                       <strong>{model.model}</strong>
@@ -257,8 +271,9 @@ export default function DashboardPage() {
                   </li>
                 ))}
               </ul>
+              )}</PageSlice>
             )}
-          </section>
+          </section>}
         </>
       )}
     </div>

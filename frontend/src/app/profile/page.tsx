@@ -23,6 +23,16 @@ import {
   type CvExtraction,
   type Profile,
 } from "@/shared/api/candidate";
+import { ViewPicker } from "@/shared/ui/PageViews";
+import { InlineMessage } from "@/shared/ui/PageState";
+
+const VIEWS = [
+  { id: "cv", label: "CV" },
+  { id: "profile", label: "Informations" },
+  { id: "experience", label: "Expériences" },
+  { id: "education", label: "Formations" },
+  { id: "projects", label: "Projets" },
+] as const;
 
 export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -34,7 +44,7 @@ export default function ProfilePage() {
   const [cv, setCv] = useState<CvDocument | null>(null);
   const [cvVersions, setCvVersions] = useState<CvDocument[]>([]);
   const [extraction, setExtraction] = useState<CvExtraction | null>(null);
-  const [showManual, setShowManual] = useState(false);
+  const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("cv");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -127,29 +137,28 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="container">
+    <div className="container compact">
       <section className="card">
         <div className="interview-head">
           <div>
-            <p className="eyebrow">Profil candidat</p>
             <h1>Mon parcours</h1>
-            <p className="intro">
-              Saisissez vos expériences et formations, ou importez un CV pour préremplir ce profil.
-            </p>
           </div>
           <Link className="button primary" href="/job">
             Offre visée →
           </Link>
         </div>
+        <div className="workspace-toolbar" style={{ marginTop: 12 }}>
+          <ViewPicker label="Sections du profil" options={VIEWS} value={view} onChange={setView} />
+        </div>
         {(error || message) && (
           <div className="stack" style={{ marginTop: 16 }}>
-            {error && <p className="notice" role="alert">{error}</p>}
-            {message && <p className="success-note" role="status">{message}</p>}
+            {error && <InlineMessage tone="error">{error}</InlineMessage>}
+            {message && <InlineMessage tone="success">{message}</InlineMessage>}
           </div>
         )}
       </section>
 
-      <div className="split-2">
+      <div className="split-2" hidden={view !== "cv"}>
         <section className="card">
           <div className="section-head">
             <div>
@@ -178,7 +187,6 @@ export default function ProfilePage() {
             }}
             onError={(err) => {
               setError(err);
-              setShowManual(true);
             }}
           />
           {cvVersions.length > 1 && (
@@ -212,17 +220,10 @@ export default function ProfilePage() {
             educations={educations}
             projects={projects}
           />
-          <div className="row" style={{ marginTop: 14 }}>
-            <button type="button" onClick={() => setShowManual((prev) => !prev)}>
-              {showManual ? "Masquer l’édition manuelle" : "Modifier manuellement le profil"}
-            </button>
-          </div>
         </section>
       </div>
 
-      {showManual && (
-        <div className="stack">
-            <section className="card">
+      <section className="card" hidden={view !== "profile"}>
               <div className="section-head">
                 <div>
                   <p className="eyebrow">Saisie</p>
@@ -237,26 +238,18 @@ export default function ProfilePage() {
                   Enregistrer le profil
                 </button>
               </form>
-            </section>
+      </section>
 
-            <section className="card">
-              <div className="section-head">
-                <div>
-                  <p className="eyebrow">Parcours</p>
-                  <h2>Expériences, formations, projets et publications</h2>
-                </div>
-              </div>
+      <section className="card" hidden={view === "cv" || view === "profile"}>
               <form className="form" onSubmit={submitProfile}>
-                <ExperienceList items={experiences} onChange={setExperiences} />
-                <EducationList items={educations} onChange={setEducations} />
-                <ProjectList items={projects} onChange={setProjects} />
+                <div hidden={view !== "experience"}><ExperienceList items={experiences} onChange={setExperiences} /></div>
+                <div hidden={view !== "education"}><EducationList items={educations} onChange={setEducations} /></div>
+                <div hidden={view !== "projects"}><ProjectList items={projects} onChange={setProjects} /></div>
                 <button className="primary" disabled={!profile}>
                   Enregistrer le parcours
                 </button>
               </form>
-            </section>
-        </div>
-      )}
+      </section>
     </div>
   );
 }

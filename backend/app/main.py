@@ -15,6 +15,7 @@ from app.api.candidate import router as candidate_router
 from app.api.interviews import router as interviews_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging, new_request_id, request_id
+from app.core.request_origin import check_write_request_origin
 from app.db.session import engine
 from app.services.llm import LLMError, LLMOutputError
 from app.workflows.interview_graph import build_graph
@@ -54,24 +55,7 @@ async def attach_request_id(request: Request, call_next):
     return response
 
 
-@app.middleware("http")
-async def check_cookie_request_origin(request: Request, call_next):
-    unsafe_methods = {"POST", "PUT", "PATCH", "DELETE"}
-    is_auth_write = request.url.path.startswith("/api/v1/auth/")
-    has_session_cookie = bool(request.cookies.get("interviewai_session"))
-    if request.method in unsafe_methods and (is_auth_write or has_session_cookie):
-        if request.headers.get("origin") != settings.frontend_url:
-            return JSONResponse(
-                status_code=403,
-                content={
-                    "error": {
-                        "code": "INVALID_REQUEST_ORIGIN",
-                        "message": "The request origin is not allowed.",
-                        "request_id": str(uuid4()),
-                    }
-                },
-            )
-    return await call_next(request)
+app.middleware("http")(check_write_request_origin)
 
 
 app.include_router(auth_router, prefix="/api/v1")

@@ -11,6 +11,16 @@ import {
   type InterviewSummary,
   type PracticeReport,
 } from "@/shared/api/interviews";
+import { ListLayoutPicker, PageSlice, ViewPicker } from "@/shared/ui/PageViews";
+import { useDisplayPreferences } from "@/shared/ui/displayPreferences";
+import { InlineMessage } from "@/shared/ui/PageState";
+
+const HISTORY_VIEWS = [
+  { id: "list", label: "Entretiens" },
+  { id: "progress", label: "Progression" },
+  { id: "comparison", label: "Comparaison" },
+  { id: "detail", label: "Détail" },
+] as const;
 
 const STATUS_LABELS: Record<string, string> = {
   created: "Créé",
@@ -25,6 +35,7 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 export default function HistoryPage() {
+  const { listLayout } = useDisplayPreferences();
   const [interviews, setInterviews] = useState<InterviewSummary[]>([]);
   const [selected, setSelected] = useState<InterviewDetail | null>(null);
   const [report, setReport] = useState<PracticeReport | null>(null);
@@ -39,6 +50,7 @@ export default function HistoryPage() {
   const [progressReports, setProgressReports] = useState<PracticeReport[]>([]);
   const [loadingProgress, setLoadingProgress] = useState(false);
   const [error, setError] = useState("");
+  const [view, setView] = useState<(typeof HISTORY_VIEWS)[number]["id"]>("list");
 
   useEffect(() => {
     void listInterviews()
@@ -60,6 +72,7 @@ export default function HistoryPage() {
     try {
       const detail = await getInterview(id);
       setSelected(detail);
+      setView("detail");
       if (detail.status === "complete") {
         setReport(await getReport(id).catch(() => null));
       }
@@ -127,37 +140,42 @@ export default function HistoryPage() {
   const recurringAreas = countRecurring(progressReports.flatMap((r) => r.improvement_areas));
 
   return (
-    <div className="container">
+    <div className="container compact">
       <section className="card no-print">
-        <div className="page-title">
-          <div>
-            <p className="eyebrow">Historique</p>
-            <h1>Vos entraînements</h1>
-            <p className="intro">
-              Seuls vos entretiens apparaissent ici. <Link href="/">Démarrer un nouvel entretien</Link>
-            </p>
-          </div>
-          {completedInterviews.length >= 2 && (
-            <button type="button" disabled={loadingProgress} onClick={() => void loadProgress()}>
-              {loadingProgress ? "Analyse…" : "Synthèse de progression"}
-            </button>
-          )}
+        <div className="workspace-toolbar">
+          <h1>Vos entraînements</h1>
+          <Link href="/">Nouvel entretien</Link>
+        </div>
+        <div className="section-controls no-print">
+          <ViewPicker
+            label="Vues de l’historique"
+            options={HISTORY_VIEWS.filter(({ id }) =>
+              id === "list" || (id === "detail" ? Boolean(selected) : completedInterviews.length >= 2)
+            )}
+            value={view}
+            onChange={setView}
+          />
+          {view === "list" && <ListLayoutPicker value={listLayout} />}
         </div>
         {error && (
-          <p className="notice" role="status" style={{ marginTop: 16 }}>
+          <InlineMessage tone="error">
             {error}
-          </p>
+          </InlineMessage>
         )}
+      </section>
 
+      <section className="card no-print workspace-section" hidden={view !== "list"}>
         {interviews.length > 0 && (
-          <div className="stack" style={{ marginTop: 16 }}>
+          <div className="compact-filters">
             <input
               aria-label="Rechercher dans l'historique"
               placeholder="Rechercher par date, type (technique, RH…) ou langue…"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
-            <div className="grid-2">
+            <details>
+              <summary>Filtres</summary>
+              <div className="field-row" style={{ marginTop: 8 }}>
               <select
                 aria-label="Filtrer par statut"
                 value={statusFilter}
@@ -196,17 +214,20 @@ export default function HistoryPage() {
                 <option value="7">7 derniers jours</option>
                 <option value="30">30 derniers jours</option>
               </select>
-            </div>
+              </div>
+            </details>
           </div>
         )}
 
         {!error && filteredInterviews.length === 0 && (
-          <p className="muted" style={{ marginTop: 16 }}>
+          <InlineMessage>
             Aucun entretien ne correspond à ces critères.
-          </p>
+          </InlineMessage>
         )}
-        <ul className="list history-list" style={{ marginTop: 16 }}>
-          {filteredInterviews.map((interview) => (
+        <PageSlice key={JSON.stringify([search, statusFilter, typeFilter, langFilter, periodFilter])}
+          items={filteredInterviews} size={4} label="Pages de l’historique">{(visible) => (
+        <ul className="list history-list" data-list-layout={listLayout}>
+          {visible.map((interview) => (
             <li key={interview.id}>
               <div className="row between">
                 <button onClick={() => void open(interview.id)} style={{ flex: 1 }}>
@@ -234,23 +255,23 @@ export default function HistoryPage() {
             </li>
           ))}
         </ul>
+        )}</PageSlice>
       </section>
 
-      {progressReports.length > 0 && (
+      {view === "progress" && (
         <section className="card no-print">
           <div className="row between">
             <div>
-              <p className="eyebrow">Progression qualitative</p>
-              <h2>Tendances observées ({progressReports.length} entretiens)</h2>
+              <h2>Progression</h2>
             </div>
-            <button type="button" className="icon-button" onClick={() => setProgressReports([])}>
-              Fermer
+            <button type="button" disabled={loadingProgress} onClick={() => void loadProgress()}>
+              {loadingProgress ? "Analyse…" : progressReports.length ? "Actualiser" : "Afficher la synthèse"}
             </button>
           </div>
           <p className="muted">
             Synthèse basée uniquement sur les rapports enregistrés (sans score chiffré).
           </p>
-          <div className="grid-2" style={{ marginTop: 14 }}>
+          {progressReports.length > 0 && <div className="grid-2" style={{ marginTop: 12 }}>
             <div>
               <span className="stat-label">Points forts fréquents</span>
               <ul className="list" style={{ marginTop: 8 }}>
@@ -271,11 +292,11 @@ export default function HistoryPage() {
                 ))}
               </ul>
             </div>
-          </div>
+          </div>}
         </section>
       )}
 
-      {completedInterviews.length >= 2 && (
+      {view === "comparison" && (
         <section className="card no-print">
           <p className="eyebrow">Comparaison</p>
           <h2>Comparer deux entretiens terminés</h2>
@@ -338,7 +359,7 @@ export default function HistoryPage() {
         </section>
       )}
 
-      {selected && (
+      {selected && view === "detail" && (
         <section className="card">
           <div className="row between">
             <div>
@@ -402,6 +423,8 @@ export default function HistoryPage() {
               <p className="privacy-note">{report.limitations.join(" ")}</p>
             </div>
           )}
+          <details className="recap history-transcripts">
+          <summary>Transcriptions ({selected.answers.length})</summary>
           <ol className="list">
             {selected.turns.map((turn) => {
               const answer = selected.answers.find((item) => item.question_id === turn.question_id);
@@ -414,6 +437,7 @@ export default function HistoryPage() {
               );
             })}
           </ol>
+          </details>
         </section>
       )}
     </div>

@@ -1,5 +1,5 @@
-import { AuthForm } from "@/features/auth/AuthForm";
+import { redirect } from "next/navigation";
 
-export default function RegisterPage() {
-  return <AuthForm mode="register" />;
+export default function LegacyAccountRoute() {
+  redirect("/");
 }
