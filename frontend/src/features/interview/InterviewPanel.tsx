@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { InterviewSessionView } from "./InterviewSessionView";
-import { STATUS_LABELS } from "./InterviewSetup";
-import { InterviewSetup } from "./InterviewSetup";
+import { InterviewSetup, type InterviewStatus } from "./InterviewSetup";
 import {
   getConsent,
   getProfile,
@@ -17,6 +16,7 @@ import {
 import {
   createInterview,
   endInterview,
+  getInterview,
   getReport,
   listInterviews,
   submitAnswer,
@@ -29,6 +29,7 @@ import {
 } from "@/shared/api/interviews";
 import {
   createSpeechInput,
+  cancelSpeech,
   hasVoice,
   speechCapabilities,
   speechInputAvailable,
@@ -39,52 +40,44 @@ import {
   type SpeechInputController,
 } from "@/shared/voice/browserVoice";
 
-type Status = "idle" | "starting" | "speaking" | "listening" | "reviewing" | "submitting" | "error" | "finished";
 type PendingAnswer = Parameters<typeof submitAnswer>[1];
 
 export function InterviewPanel({
   language,
-  resume,
+  resumeId,
 }: {
   language: Language;
-  resume?: { interviewId: string; turn: InterviewTurn; questionIndex: number } | null;
+  resumeId?: string | null;
 }) {
-  const [status, setStatus] = useState<Status>("idle");
+  const [status, setStatus] = useState<InterviewStatus>(resumeId ? "starting" : "idle");
   const [turn, setTurn] = useState<InterviewTurn | null>(null);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [maxQuestions, setMaxQuestions] = useState(3);
   const [interviewType, setInterviewType] = useState<InterviewType>("technical");
   const [difficulty, setDifficulty] = useState<Difficulty>("intermediate");
   const [jobs, setJobs] = useState<JobDescriptionSummary[]>([]);
-  const [selectedJobId, setSelectedJobId] = useState<string>("");
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [hasProfileContext, setHasProfileContext] = useState<boolean | null>(null);
   const [profileSummary, setProfileSummary] = useState("");
   const [activeJob, setActiveJob] = useState<string | null>(null);
   const [activeJobSkills, setActiveJobSkills] = useState<string[]>([]);
   const [resumableId, setResumableId] = useState<string | null>(null);
   const [recentImprovements, setRecentImprovements] = useState<string[]>([]);
-  const [finishedSessionId, setFinishedSessionId] = useState<string | null>(null);
   const [rawTranscript, setRawTranscript] = useState("");
   const [confirmedTranscript, setConfirmedTranscript] = useState("");
   const [inputMethod, setInputMethod] = useState<InputMethod>("speech");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [capabilities, setCapabilities] = useState<SpeechCapabilities | null>(null);
   const [consent, setConsent] = useState<ConsentStatus | null>(null);
   const sessionId = useRef<string | null>(null);
   const recognition = useRef<SpeechInputController | null>(null);
   const answerStartedAt = useRef(new Date().toISOString());
   const pendingAnswer = useRef<PendingAnswer | null>(null);
+  const mounted = useRef(false);
 
   function resumeListening() {
-    const controller = recognition.current;
-    if (controller) {
-      setError("");
-      setStatus("listening");
-      controller.restart();
-      return;
-    }
-    if (!turn) return;
+    if (!turn || pendingAnswer.current) return;
+    setError("");
     beginListening(turn.language, true);
   }
 
@@ -105,11 +98,14 @@ export function InterviewPanel({
     const controller = createSpeechInput(
       selectedLanguage,
       (text) => {
-        setRawTranscript(text);
-        const newText = text.slice(previousRaw.length).trim();
-        setConfirmedTranscript(resume ? `${previousConfirmed} ${newText}`.trim() : text);
+        const raw = text.slice(0, 5000);
+        setRawTranscript(raw);
+        const newText = raw.slice(previousRaw.length).trim();
+        const reviewed = resume ? `${previousConfirmed} ${newText}`.trim() : raw;
+        setConfirmedTranscript(reviewed.slice(0, 5000));
       },
       (message) => {
+        stopListening();
         setError(message);
         setStatus("reviewing");
       },
@@ -122,12 +118,12 @@ export function InterviewPanel({
     }
     recognition.current = controller;
     setInputMethod("speech");
-    answerStartedAt.current = new Date().toISOString();
     setStatus("listening");
     controller.start();
   }
 
   async function playTurn(nextTurn: InterviewTurn, nextIndex: number) {
+    if (!mounted.current) return;
     stopListening();
     setTurn(nextTurn);
     setQuestionIndex(nextIndex);
@@ -137,7 +133,7 @@ export function InterviewPanel({
     answerStartedAt.current = new Date().toISOString();
     if (nextTurn.kind === "closing") {
       setStatus("finished");
-      setFinishedSessionId(sessionId.current);
+      setResumableId((previous) => previous === sessionId.current ? null : previous);
       if (speechOutputAvailable() && hasVoice(nextTurn.language)) {
         void speak(nextTurn.text, nextTurn.language).catch(() => undefined);
       }
@@ -148,18 +144,17 @@ export function InterviewPanel({
         setStatus("speaking");
         await speak(nextTurn.text, nextTurn.language);
       } catch {
-        setError("La voix de synthèse est indisponible. Vous pouvez répondre par écrit.");
+        if (mounted.current) setError("La question est disponible à l’écrit.");
       }
     } else {
-      setError("La voix n'est pas disponible dans ce navigateur. Répondez par écrit.");
+      setError("La question est disponible à l’écrit.");
     }
-    beginListening(nextTurn.language);
+    if (mounted.current) beginListening(nextTurn.language);
   }
 
   async function start() {
     setStatus("starting");
     setError("");
-    setFinishedSessionId(null);
     try {
       const created = await createInterview({
         language,
@@ -168,7 +163,7 @@ export function InterviewPanel({
         max_questions: maxQuestions,
       });
       sessionId.current = created.id;
-      const result = await startInterview(created.id, selectedJobId || null);
+      const result = await startInterview(created.id, selectedJobId);
       setMaxQuestions(result.progress.max_questions);
       await playTurn(result.turn, result.progress.question_index);
     } catch (cause) {
@@ -189,6 +184,7 @@ export function InterviewPanel({
     try {
       const result = await submitAnswer(sessionId.current, pendingAnswer.current);
       pendingAnswer.current = null;
+      setMaxQuestions(result.progress.max_questions);
       await playTurn(result.turn, result.progress.question_index);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Envoi impossible. Réessayez.");
@@ -197,7 +193,7 @@ export function InterviewPanel({
   }
 
   function confirmAnswer() {
-    if (!turn || !sessionId.current || !confirmedTranscript.trim() || status === "submitting") return;
+    if (!turn || !sessionId.current || !confirmedTranscript.trim() || pendingAnswer.current) return;
     stopListening();
     pendingAnswer.current = {
       event_id: crypto.randomUUID(),
@@ -212,6 +208,8 @@ export function InterviewPanel({
   }
 
   async function finishInterview() {
+    const id = sessionId.current;
+    if (!id || busy) return;
     const hasWork = Boolean(confirmedTranscript.trim()) || status === "listening";
     if (
       hasWork &&
@@ -220,27 +218,64 @@ export function InterviewPanel({
       return;
     }
     stopListening();
-    pendingAnswer.current = null;
-    const id = sessionId.current;
-    sessionId.current = null;
-    setTurn(null);
-    setStatus("idle");
-    setNotice("Entretien arrêté. Vous pouvez en démarrer un nouveau.");
-    if (id) {
-      await endInterview(id).catch(() => undefined);
+    setStatus("ending");
+    setError("");
+    try {
+      const result = await endInterview(id);
+      pendingAnswer.current = null;
+      setMaxQuestions(result.progress.max_questions);
+      await playTurn(result.turn, result.progress.question_index);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Impossible de terminer l’entretien. Réessayez.");
+      setStatus("error");
     }
   }
 
-  const busy = status === "starting" || status === "speaking" || status === "submitting";
+  function resetInterview() {
+    cancelSpeech();
+    sessionId.current = null;
+    setTurn(null);
+    setError("");
+    setStatus("idle");
+  }
+
+  const busy = status === "starting" || status === "speaking" || status === "submitting" || status === "ending";
   const consentPending = consent === null || consent.processing !== "granted";
 
   useEffect(() => {
-    if (!resume) return;
-    sessionId.current = resume.interviewId;
-    void playTurn(resume.turn, resume.questionIndex);
-    // Resume only once, for the payload provided on the first render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      recognition.current?.stop();
+      recognition.current = null;
+      cancelSpeech();
+    };
   }, []);
+
+  useEffect(() => {
+    if (!resumeId) return;
+    let cancelled = false;
+    void getInterview(resumeId)
+      .then((interview) => {
+        if (cancelled) return;
+        if (interview.status !== "active" || !interview.current_turn || !interview.progress) {
+          throw new Error("Cet entretien ne peut plus être repris.");
+        }
+        sessionId.current = interview.id;
+        setTurn(interview.current_turn);
+        setQuestionIndex(interview.progress.question_index);
+        setMaxQuestions(interview.progress.max_questions);
+        answerStartedAt.current = new Date().toISOString();
+        setInputMethod("typed");
+        setStatus("reviewing");
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        setError(cause instanceof Error ? cause.message : "Impossible de reprendre cet entretien.");
+        setStatus("error");
+      });
+    return () => { cancelled = true; };
+  }, [resumeId]);
 
   useEffect(() => {
     const updateCapabilities = () => setCapabilities(speechCapabilities(language));
@@ -249,6 +284,7 @@ export function InterviewPanel({
   }, [language]);
 
   useEffect(() => {
+    if (resumeId) return;
     void getConsent()
       .then((loaded) => {
         setConsent(loaded);
@@ -257,6 +293,7 @@ export function InterviewPanel({
             .then((list) => {
               setJobs(list);
               const active = list.find((job) => job.is_active) ?? list[0];
+              setSelectedJobId(active?.id ?? null);
               setActiveJob(active ? `${active.title}${active.company ? ` — ${active.company}` : ""}` : null);
               setActiveJobSkills(active?.analysis?.required_skills.slice(0, 6) ?? []);
             })
@@ -291,7 +328,7 @@ export function InterviewPanel({
             : "Impossible de charger l’avis de confidentialité. Connectez-vous puis rechargez la page.",
         );
       });
-  }, []);
+  }, [resumeId]);
 
   async function acceptNotice() {
     setError("");
@@ -309,7 +346,16 @@ export function InterviewPanel({
       setError(cause instanceof Error ? cause.message : "Enregistrement impossible.");
     }
   }
-  if (!sessionId.current) {
+  if (resumeId && !sessionId.current) {
+    return (
+      <div className="stack">
+        <p role="status">{error || "Chargement de l’entretien en cours…"}</p>
+        <Link href="/">Retour à la préparation</Link>
+      </div>
+    );
+  }
+
+  if (!turn) {
     return (
       <InterviewSetup
         capabilities={capabilities}
@@ -318,7 +364,6 @@ export function InterviewPanel({
         busy={busy}
         status={status}
         error={error}
-        notice={notice}
         hasProfileContext={hasProfileContext}
         jobsCount={jobs.length}
         profileSummary={profileSummary}
@@ -345,11 +390,12 @@ export function InterviewPanel({
       turn={turn}
       status={status}
       questionIndex={questionIndex}
+      maxQuestions={maxQuestions}
+      canUseMicrophone={speechInputAvailable()}
       confirmedTranscript={confirmedTranscript}
       inputMethod={inputMethod}
       busy={busy}
       error={error}
-      notice={notice}
       hasPendingAnswer={Boolean(pendingAnswer.current)}
       onTranscriptChange={setConfirmedTranscript}
       onStopListening={() => {
@@ -365,6 +411,14 @@ export function InterviewPanel({
       onConfirm={confirmAnswer}
       onRetryPending={() => void sendPendingAnswer()}
       onFinish={() => void finishInterview()}
+      finishedActions={status === "finished" && (
+        <div className="actions">
+          <Link href={`/history?session=${sessionId.current}`}>Voir l’entretien dans l’historique</Link>
+          {resumeId ? <Link href="/">Nouvel entretien</Link> : (
+            <button onClick={resetInterview}>Nouvel entretien</button>
+          )}
+        </div>
+      )}
     />
   );
 }

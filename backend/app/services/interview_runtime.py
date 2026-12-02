@@ -2,7 +2,7 @@ import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
 from time import perf_counter
-from uuid import UUID, uuid4
+from uuid import UUID, uuid5
 
 from fastapi import BackgroundTasks, HTTPException
 from langgraph.types import Command
@@ -301,26 +301,42 @@ async def end_interview(
         config = graph_config(interview)
         snapshot = await graph.aget_state(config)
         values = dict(snapshot.values)
-        if interview.status == "complete" and values.get("current_turn"):
-            if background is not None:
-                background.add_task(build_report, interview.id)
+        if interview.status == "complete" and values.get("current_turn", {}).get("kind") == "closing":
             return turn_response(interview, values)
-        if interview.status not in {"active", "complete"} or not values.get("current_turn"):
+        if interview.status not in {"active", "complete"}:
             raise HTTPException(status_code=409, detail="SESSION_NOT_ACTIVE")
+        closing_id = uuid5(interview.id, "closing")
+        closing_text = CLOSING[interview.language]
+        if interview.status == "complete":
+            saved_closing = await db.scalar(
+                select(InterviewQuestion)
+                .where(
+                    InterviewQuestion.session_id == interview.id,
+                    InterviewQuestion.question_type == "closing",
+                )
+                .order_by(InterviewQuestion.sequence_no.desc())
+                .limit(1)
+            )
+            if saved_closing is not None:
+                closing_id = saved_closing.id
+                closing_text = saved_closing.prompt
         closing = InterviewerTurn(
-            turn_id=str(uuid4()),
-            question_id=str(uuid4()),
+            turn_id=str(closing_id),
+            question_id=str(closing_id),
             kind="closing",
-            text=CLOSING[interview.language],
+            text=closing_text,
             language=interview.language,
         )
         values.update(current_turn=closing.model_dump(), status="complete")
+        if interview.status == "complete":
+            return turn_response(interview, values)
         interview.status = "complete"
         interview.finished_at = datetime.now(timezone.utc)
         await persist_turn(db, interview, values)
-        if background is not None:
+        keep_history = await history_retention_granted(db, await db.get(User, user_id))
+        if keep_history and background is not None:
             background.add_task(build_report, interview.id)
-        if not await history_retention_granted(db, await db.get(User, user_id)):
+        if not keep_history:
             await purge_session_content(db, interview)
         return turn_response(interview, values)
 
@@ -329,7 +345,6 @@ async def purge_session_content(db: AsyncSession, interview: InterviewSession) -
     """No history retention: drop answers, evaluations and checkpoints at completion."""
     await db.execute(delete(AnswerEvent).where(AnswerEvent.session_id == interview.id))
     await db.execute(delete(InterviewQuestion).where(InterviewQuestion.session_id == interview.id))
-    await db.commit()
     await delete_thread_checkpoints(db, [str(interview.thread_id)])
 
 

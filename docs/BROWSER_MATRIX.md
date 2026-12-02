@@ -14,6 +14,6 @@ The interview is turn-based: type answers when recognition is unavailable.
 
 - Observed on 24 November 2026, Edge on Windows 11: French dictation wrote the spoken answer into the
   transcript field, but the browser reported `network` from its remote speech service intermittently.
-- "Reprendre l'écoute" now restarts the same recognition instance and keeps the reviewed transcript.
-- A transient `network` error is tolerated once before the message is shown.
+- "Reprendre l'écoute" starts a fresh recognition instance and extends the reviewed transcript.
+- The client retries transient `network` errors twice before showing an error.
 - Headphones are recommended; recognition is stopped while the question is read aloud.

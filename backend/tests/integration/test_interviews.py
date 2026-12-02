@@ -434,7 +434,7 @@ def test_start_returns_a_recoverable_error_when_planning_times_out(monkeypatch) 
         asyncio.run(cleanup(), loop_factory=asyncio.SelectorEventLoop)
 
 
-def test_active_interview_exposes_the_current_turn_for_resume(monkeypatch) -> None:
+def test_active_interview_can_resume_and_end_idempotently(monkeypatch) -> None:
     email = f"phase4-resume-{uuid4().hex}@example.com"
     headers = {"Origin": FRONTEND_ORIGIN}
 
@@ -457,6 +457,12 @@ def test_active_interview_exposes_the_current_turn_for_resume(monkeypatch) -> No
             client.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD}, headers=headers)
             client.post("/api/v1/auth/login", data={"username": email, "password": PASSWORD}, headers=headers)
             grant_consent(client, headers)
+            retention = client.post(
+                "/api/v1/consent",
+                json={"purpose": "history_retention", "decision": "declined"},
+                headers=headers,
+            )
+            assert retention.status_code == 201
             interview_id = client.post(
                 "/api/v1/interviews", json={"language": "fr", "max_questions": 2}, headers=headers
             ).json()["id"]
@@ -469,6 +475,19 @@ def test_active_interview_exposes_the_current_turn_for_resume(monkeypatch) -> No
             assert detail["status"] == "active"
             assert detail["current_turn"]["question_id"] == started["question_id"]
             assert detail["progress"]["question_index"] == 1
+
+            end_path = f"/api/v1/interviews/{interview_id}/end"
+            ended = client.post(end_path, headers=headers)
+            assert ended.status_code == 200
+            assert ended.json()["status"] == "complete"
+            assert ended.json()["turn"]["kind"] == "closing"
+            retried = client.post(end_path, headers=headers)
+            assert retried.status_code == 200
+            assert retried.json() == ended.json()
+            closed = client.get(f"/api/v1/interviews/{interview_id}", headers=headers).json()
+            assert closed["status"] == "complete"
+            assert closed["current_turn"] is None
+            assert closed["turns"] == closed["answers"] == []
     finally:
 
         async def cleanup() -> None:

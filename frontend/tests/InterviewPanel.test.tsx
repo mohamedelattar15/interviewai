@@ -75,6 +75,7 @@ describe("InterviewPanel", () => {
     render(<InterviewPanel language="fr" />);
 
     await user.click(screen.getByRole("button", { name: /Commencer/ }));
+    await user.click(await screen.findByRole("button", { name: "Saisir la réponse" }));
     const field = await screen.findByLabelText(/Votre r.ponse/);
     await user.type(field, "Un projet test.");
     await user.click(screen.getByRole("button", { name: /Confirmer la r.ponse/ }));
@@ -84,6 +85,54 @@ describe("InterviewPanel", () => {
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
     expect(submit.mock.calls[0][1].event_id).toBe(submit.mock.calls[1][1].event_id);
     expect(await screen.findByText("Terminé.")).toBeInTheDocument();
+  });
+
+  it("restores an active question and keeps the draft if ending the interview fails", async () => {
+    mockVoice(false, false);
+    const load = vi.spyOn(api, "getInterview").mockResolvedValue({
+      id: "interview-5",
+      status: "active",
+      language: "fr",
+      interview_type: "technical",
+      difficulty: "intermediate",
+      max_questions: 8,
+      created_at: "2026-12-01T00:00:00Z",
+      started_at: "2026-12-01T00:00:00Z",
+      finished_at: null,
+      turns: [turn],
+      answers: [],
+      current_turn: turn,
+      progress: { question_index: 5, max_questions: 8 },
+    });
+    const end = vi.spyOn(api, "endInterview")
+      .mockRejectedValueOnce(new Error("API indisponible."))
+      .mockResolvedValueOnce({
+        accepted: true,
+        interview_id: "interview-5",
+        status: "complete",
+        turn: { ...turn, kind: "closing", text: "Entretien clos." },
+        progress: { question_index: 5, max_questions: 8 },
+      });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    render(<InterviewPanel language="fr" resumeId="interview-5" />);
+
+    expect(await screen.findByText("Question 5 sur 8")).toBeInTheDocument();
+    expect(load).toHaveBeenCalledWith("interview-5");
+    expect(api.createInterview).not.toHaveBeenCalled();
+    expect(voice.createSpeechInput).not.toHaveBeenCalled();
+    const draft = screen.getByLabelText("Votre réponse");
+    await user.type(draft, "Ma réponse en cours.");
+    await user.click(screen.getByRole("button", { name: "Terminer" }));
+    expect(await screen.findByText("API indisponible.")).toBeInTheDocument();
+    expect(draft).toHaveValue("Ma réponse en cours.");
+
+    await user.click(screen.getByRole("button", { name: "Terminer" }));
+    expect(await screen.findByText("Entretien clos.")).toBeInTheDocument();
+    expect(end.mock.calls).toEqual([["interview-5"], ["interview-5"]]);
+    expect(screen.getByRole("link", { name: /historique/i })).toHaveAttribute(
+      "href", "/history?session=interview-5",
+    );
   });
 
   it("shows contextual recommendations for active job skills, interrupted sessions, and recent reports", async () => {

@@ -42,7 +42,6 @@ declare global {
 export interface SpeechInputController {
   start(): void;
   stop(): void;
-  restart(): void;
 }
 
 export interface SpeechCapabilities {
@@ -109,6 +108,10 @@ export function speak(text: string, language: Language): Promise<void> {
   });
 }
 
+export function cancelSpeech(): void {
+  if (speechOutputAvailable()) window.speechSynthesis.cancel();
+}
+
 export function createSpeechInput(
   language: Language,
   onText: (text: string) => void,
@@ -123,33 +126,26 @@ export function createSpeechInput(
   recognition.interimResults = true;
   let shouldListen = false;
   let running = false;
-  let restartPending = false;
+  let restartTimer: number | undefined;
   let finalText = initialText;
   let networkFailures = 0;
 
-  recognition.onstart = () => {
-    running = true;
-  };
   recognition.onresult = (event) => {
+    if (!shouldListen) return;
     networkFailures = 0;
     let interim = "";
     for (let index = event.resultIndex; index < event.results.length; index += 1) {
       const result = event.results[index];
-      if (result.isFinal) finalText += result[0].transcript;
+      if (result.isFinal) finalText = `${finalText} ${result[0].transcript}`.trim();
       else interim += result[0].transcript;
     }
     onText(`${finalText} ${interim}`.trim());
   };
   recognition.onerror = (event) => {
-    if (event.error === "no-speech" || event.error === "aborted") return;
+    if (!shouldListen || event.error === "no-speech") return;
     if (event.error === "network") {
-      // Chrome reports a transient network error when the remote recognizer
-      // cannot be reached; retry a few times before giving up.
       networkFailures += 1;
-      if (networkFailures < 3) {
-        restartPending = true;
-        return;
-      }
+      if (networkFailures < 3) return;
     }
     shouldListen = false;
     const errors: Record<string, string> = {
@@ -162,28 +158,17 @@ export function createSpeechInput(
   };
   recognition.onend = () => {
     running = false;
-    if (restartPending) {
-      restartPending = false;
-      window.setTimeout(() => {
-        if (shouldListen) launch();
-      }, 400);
-      return;
-    }
-    if (shouldListen) window.setTimeout(() => {
-      if (!shouldListen) return;
-      try {
-        recognition.start();
-      } catch {
-        shouldListen = false;
-        onError("La reconnaissance vocale ne peut pas redémarrer. Passez en saisie écrite.");
-      }
-    }, 250);
+    if (!shouldListen) return;
+    restartTimer = window.setTimeout(() => {
+      if (shouldListen) launch();
+    }, networkFailures ? 400 : 250);
   };
 
   function launch() {
     shouldListen = true;
     try {
       recognition.start();
+      running = true;
     } catch {
       shouldListen = false;
       onError("La reconnaissance vocale ne peut pas démarrer. Vérifiez le micro ou répondez par écrit.");
@@ -196,16 +181,8 @@ export function createSpeechInput(
     },
     stop() {
       shouldListen = false;
-      restartPending = false;
-      if (running) recognition.stop();
-    },
-    restart() {
-      if (running) {
-        restartPending = true;
-        recognition.stop();
-        return;
-      }
-      launch();
+      window.clearTimeout(restartTimer);
+      if (running) recognition.abort();
     },
   };
 }

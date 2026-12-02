@@ -13,6 +13,7 @@ export type InterviewStatus =
   | "listening"
   | "reviewing"
   | "submitting"
+  | "ending"
   | "error"
   | "finished";
 
@@ -23,7 +24,6 @@ export function InterviewSetup({
   busy,
   status,
   error,
-  notice,
   hasProfileContext,
   jobsCount,
   profileSummary,
@@ -48,7 +48,6 @@ export function InterviewSetup({
   busy: boolean;
   status: InterviewStatus;
   error: string;
-  notice: string;
   hasProfileContext: boolean | null;
   jobsCount: number;
   profileSummary: string;
@@ -206,7 +205,6 @@ export function InterviewSetup({
         </button>
       </div>
       {error && <p className="notice" role="status">{error}</p>}
-      {notice && <p className="success-note" role="status">{notice}</p>}
     </div>
   );
 }
@@ -237,6 +235,7 @@ export const STATUS_LABELS: Record<InterviewStatus, string> = {
   listening: "À vous de répondre",
   reviewing: "Relisez votre réponse",
   submitting: "Envoi en cours",
+  ending: "Clôture en cours",
   error: "Action requise",
   finished: "Entretien terminé",
 };

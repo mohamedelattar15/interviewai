@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { InputMethod, InterviewTurn } from "@/shared/api/interviews";
 
 import { STATUS_LABELS, type InterviewStatus } from "./InterviewSetup";
@@ -8,11 +9,12 @@ export function InterviewSessionView({
   turn,
   status,
   questionIndex,
+  maxQuestions,
+  canUseMicrophone,
   confirmedTranscript,
   inputMethod,
   busy,
   error,
-  notice,
   hasPendingAnswer,
   onTranscriptChange,
   onStopListening,
@@ -21,15 +23,17 @@ export function InterviewSessionView({
   onConfirm,
   onRetryPending,
   onFinish,
+  finishedActions,
 }: {
   turn: InterviewTurn | null;
   status: InterviewStatus;
   questionIndex: number;
+  maxQuestions: number;
+  canUseMicrophone: boolean;
   confirmedTranscript: string;
   inputMethod: InputMethod;
   busy: boolean;
   error: string;
-  notice: string;
   hasPendingAnswer: boolean;
   onTranscriptChange: (value: string) => void;
   onStopListening: () => void;
@@ -38,25 +42,28 @@ export function InterviewSessionView({
   onConfirm: () => void;
   onRetryPending: () => void;
   onFinish: () => void;
+  finishedActions?: ReactNode;
 }) {
+  const questionNumber = Math.min(questionIndex, maxQuestions);
+
   return (
     <>
       {turn && (
         <div className="stack" style={{ marginTop: 20 }}>
           <div>
-            <div className="row between">
-              <span className="muted">Question {Math.min(questionIndex, 3)} sur 3</span>
+            <div className="row between" aria-live="polite">
+              <span className="muted">Question {questionNumber} sur {maxQuestions}</span>
               {status === "listening" ? (
                 <span className="listening-pill">
                   <span className="listening-dot" aria-hidden="true" />
-                  Micro ouvert ? parlez
+                  Micro ouvert, vous pouvez parler
                 </span>
               ) : (
                 <span className={`status status-${status}`}>{STATUS_LABELS[status]}</span>
               )}
             </div>
             <div className="progress-track" aria-hidden="true">
-              <div className="progress-fill" style={{ width: `${Math.min(questionIndex, 3) * (100 / 3)}%` }} />
+              <div className="progress-fill" style={{ width: `${(questionNumber / maxQuestions) * 100}%` }} />
             </div>
           </div>
           <p className="question">{turn.text}</p>
@@ -70,9 +77,10 @@ export function InterviewSessionView({
                 <textarea
                   id="transcript"
                   rows={7}
+                  maxLength={5000}
                   value={confirmedTranscript}
                   onChange={(event) => onTranscriptChange(event.target.value)}
-                  disabled={busy}
+                  disabled={busy || status === "listening" || hasPendingAnswer}
                   placeholder={
                     inputMethod === "speech"
                       ? "La transcription apparaîtra ici…"
@@ -82,30 +90,30 @@ export function InterviewSessionView({
               </div>
               <div className="actions">
                 {status === "listening" && <button onClick={onStopListening}>Arrêter l’écoute</button>}
-                {(status === "reviewing" || status === "error") && !hasPendingAnswer && (
+                {canUseMicrophone && !busy && status !== "listening" && !hasPendingAnswer && (
                   <button onClick={onResumeListening}>Reprendre l’écoute</button>
                 )}
-                {status !== "listening" &&
-                  status !== "submitting" &&
-                  status !== "speaking" &&
-                  status !== "starting" && <button onClick={onSwitchToTyping}>Saisir la réponse</button>}
-                <button className="primary" onClick={onConfirm} disabled={busy || !confirmedTranscript.trim()}>
+                {!busy && inputMethod === "speech" && !hasPendingAnswer && (
+                  <button onClick={onSwitchToTyping}>Saisir la réponse</button>
+                )}
+                <button
+                  className="primary"
+                  onClick={onConfirm}
+                  disabled={busy || status === "listening" || hasPendingAnswer || !confirmedTranscript.trim()}
+                >
                   {status === "submitting" ? "Envoi…" : "Confirmer la réponse"}
                 </button>
                 {status === "error" && hasPendingAnswer && (
                   <button onClick={onRetryPending}>Réessayer l’envoi</button>
                 )}
-                <button onClick={onFinish}>Terminer</button>
-                {error && /micro|accès|refus/i.test(error) && (
-                  <button onClick={onSwitchToTyping}>Continuer par écrit</button>
-                )}
+                <button onClick={onFinish} disabled={busy}>Terminer</button>
               </div>
             </>
           )}
         </div>
       )}
       {error && <p className="notice" role="status">{error}</p>}
-      {notice && <p className="success-note" role="status">{notice}</p>}
+      {finishedActions}
     </>
   );
 }
