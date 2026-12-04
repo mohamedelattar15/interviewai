@@ -1,19 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { JobCard } from "@/features/profile/JobCard";
+import { JobPreparation } from "@/features/profile/JobPreparation";
 import {
   activateJobDescription,
   analyzeJobDescription,
   compareJobDescription,
   createJobDescription,
   deleteJobDescription,
+  importJobDescription,
   listJobDescriptions,
   toggleJobFavorite,
   updateJobDescription,
+  type JobDescriptionInput,
   type JobDescriptionSummary,
+  type JobImportPreview,
   type OfferComparison,
 } from "@/shared/api/candidate";
 import { ListLayoutPicker, PageSlice, ViewPicker } from "@/shared/ui/PageViews";
@@ -29,11 +34,26 @@ const VIEWS = [
 const MAX_DESCRIPTION = 20000;
 
 export default function JobPage() {
+  return (
+    <Suspense fallback={<p className="container" role="status">Chargement des offres…</p>}>
+      <JobWorkspace />
+    </Suspense>
+  );
+}
+
+function JobWorkspace() {
+  const prepareId = useSearchParams().get("prepare");
   const { listLayout } = useDisplayPreferences();
   const [jobs, setJobs] = useState<JobDescriptionSummary[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(true);
   const [title, setTitle] = useState("");
   const [company, setCompany] = useState("");
   const [description, setDescription] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [preview, setPreview] = useState<JobImportPreview | null>(null);
+  const importInFlight = useRef(false);
+  const sourceInput = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [filterMode, setFilterMode] = useState<"all" | "favorites" | "analyzed">("all");
   const [comparison, setComparison] = useState<{ jobTitle: string; data: OfferComparison } | null>(null);
@@ -46,11 +66,34 @@ export default function JobPage() {
       .then(setJobs)
       .catch((cause: unknown) =>
         setError(cause instanceof Error ? cause.message : "Chargement impossible."),
-      );
+      )
+      .finally(() => setJobsLoading(false));
   }, []);
+
+  async function fetchPreview() {
+    const url = sourceUrl.trim();
+    if (!url || importInFlight.current || sourceInput.current?.reportValidity() === false) return;
+    importInFlight.current = true;
+    setImporting(true);
+    setPreview(null);
+    setError("");
+    setMessage("");
+    try {
+      const page = await importJobDescription(url);
+      setPreview(page);
+      setTitle((current) => current.trim() ? current : page.title);
+      setDescription((current) => current.trim() ? current : page.description_text);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Récupération de l’offre impossible.");
+    } finally {
+      importInFlight.current = false;
+      setImporting(false);
+    }
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (importInFlight.current) return;
     setError("");
     setMessage("");
     try {
@@ -58,23 +101,17 @@ export default function JobPage() {
         title: title.trim(),
         company: company.trim() || null,
         description_text: description.trim(),
+        source_url: sourceUrl.trim() || null,
       });
-      setJobs([
-        {
-          id: created.id,
-          title: created.title,
-          company: created.company,
-          description_text: created.description_text,
-          is_active: created.is_active,
-          is_favorite: created.is_favorite,
-          analysis: created.analysis,
-          created_at: created.created_at,
-        },
-        ...jobs.map((job) => ({ ...job, is_active: job.is_active && !created.is_active })),
+      setJobs((current) => [
+        created,
+        ...current.map((job) => ({ ...job, is_active: job.is_active && !created.is_active })),
       ]);
       setTitle("");
       setCompany("");
       setDescription("");
+      setSourceUrl("");
+      setPreview(null);
       setView("saved");
       setMessage("Offre enregistrée. L’entretien utilisera la plus récente.");
     } catch (cause) {
@@ -121,7 +158,7 @@ export default function JobPage() {
 
   async function save(
     id: string,
-    input: { title: string; company: string | null; description_text: string },
+    input: JobDescriptionInput,
   ) {
     const updated = await updateJobDescription(id, input);
     setJobs(
@@ -132,11 +169,31 @@ export default function JobPage() {
               title: updated.title,
               company: updated.company,
               description_text: updated.description_text,
+              source_url: updated.source_url,
             }
           : job,
       ),
     );
     setMessage("Offre mise à jour.");
+  }
+
+  if (prepareId) {
+    const job = jobs.find(({ id }) => id === prepareId);
+    if (job) return <JobPreparation key={job.id} job={job} />;
+
+    return (
+      <div className="container compact">
+        <header className="workspace-heading">
+          <h1>Préparer cette offre</h1>
+          <Link href="/job">Retour aux offres</Link>
+        </header>
+        <section className="card">
+          {jobsLoading ? <InlineMessage>Chargement de l’offre…</InlineMessage> : (
+            <InlineMessage tone="error">{error || "Cette offre est introuvable."}</InlineMessage>
+          )}
+        </section>
+      </div>
+    );
   }
 
   const activeJob = jobs.find((job) => job.is_active) ?? null;
@@ -154,39 +211,68 @@ export default function JobPage() {
 
   return (
     <div className="container compact">
-      <section className="card">
-        <div className="page-title">
-          <div>
-            <h1>L’offre d’emploi</h1>
+      <header className="workspace-header">
+        <div className="workspace-heading">
+          <h1>L’offre d’emploi</h1>
+          <div className="section-controls">
+            <ViewPicker
+              label="Sections des offres"
+              options={comparison ? VIEWS : VIEWS.slice(0, 2)}
+              value={view}
+              onChange={setView}
+            />
+            {view === "saved" && <ListLayoutPicker value={listLayout} />}
           </div>
-          <Link className="button primary" href="/">
+          <Link className="button primary" href="/?mode=simulation">
             Passer à l’entretien →
           </Link>
         </div>
-        <div className="section-controls">
-          <ViewPicker
-            label="Sections des offres"
-            options={comparison ? VIEWS : VIEWS.slice(0, 2)}
-            value={view}
-            onChange={setView}
-          />
-          {view === "saved" && <ListLayoutPicker value={listLayout} />}
-        </div>
         {(error || message) && (
-          <div className="stack" style={{ marginTop: 16 }}>
+          <div className="stack">
             {error && <InlineMessage tone="error">{error}</InlineMessage>}
             {message && <InlineMessage tone="success">{message}</InlineMessage>}
           </div>
         )}
-      </section>
+      </header>
 
       <section className="card" hidden={view !== "new"}>
         <div className="section-head">
           <div>
-            <h2>Coller l’annonce</h2>
+            <h2>Ajouter une annonce</h2>
           </div>
         </div>
         <form className="form" onSubmit={submit}>
+          <div className="field-row">
+            <label htmlFor="job-source-url">
+              Lien de l’annonce
+              <input
+                id="job-source-url"
+                ref={sourceInput}
+                type="url"
+                maxLength={8192}
+                placeholder="https://… (facultatif)"
+                value={sourceUrl}
+                disabled={importing}
+                onChange={(event) => {
+                  setSourceUrl(event.target.value);
+                  setPreview(null);
+                }}
+              />
+            </label>
+            <div>
+              <button type="button" disabled={importing || !sourceUrl.trim()} onClick={() => void fetchPreview()}>
+                {importing ? "Récupération…" : "Récupérer avec DeepSeek"}
+              </button>
+            </div>
+          </div>
+          <p className="item-meta">Une récupération réussie est facturée par DeepSeek. Pour LinkedIn, conservez le lien et collez la description.</p>
+          {preview && (
+            <InlineMessage>
+              {preview.truncated
+                ? "La page a été limitée à 20 000 caractères. Vérifiez le texte avant d’enregistrer."
+                : "Page récupérée. Vérifiez le titre et la description avant d’enregistrer."}
+            </InlineMessage>
+          )}
           <div className="field-row">
             <div>
               <label htmlFor="title">Intitulé du poste</label>
@@ -225,7 +311,14 @@ export default function JobPage() {
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
-          <button className="primary">Ajouter la description</button>
+          {preview && description !== preview.description_text && (
+            <details className="recap">
+              <summary>Voir la description récupérée</summary>
+              <textarea aria-label="Description récupérée" rows={5} value={preview.description_text} readOnly />
+              <button type="button" onClick={() => setDescription(preview.description_text)}>Utiliser cette description</button>
+            </details>
+          )}
+          <button className="primary" disabled={importing}>Enregistrer l’offre</button>
         </form>
       </section>
 

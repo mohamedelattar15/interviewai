@@ -22,6 +22,7 @@ class JobDescription(Base):
     title: Mapped[str] = mapped_column(String(180), nullable=False)
     company: Mapped[str | None] = mapped_column(String(180))
     description_text: Mapped[str] = mapped_column(Text, nullable=False)
+    source_url: Mapped[str | None] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     is_favorite: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     analysis_json: Mapped[dict | None] = mapped_column(JSON)

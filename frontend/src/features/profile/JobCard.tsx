@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
-import type { JobDescriptionSummary } from "@/shared/api/candidate";
+import type { JobDescriptionInput, JobDescriptionSummary } from "@/shared/api/candidate";
+import { InlineMessage } from "@/shared/ui/PageState";
 
 export function JobCard({
   job,
@@ -16,11 +18,7 @@ export function JobCard({
   job: JobDescriptionSummary;
   onActivate: () => Promise<void>;
   onDelete: () => Promise<void>;
-  onSave: (input: {
-    title: string;
-    company: string | null;
-    description_text: string;
-  }) => Promise<void>;
+  onSave: (input: JobDescriptionInput) => Promise<void>;
   onToggleFavorite: () => Promise<void>;
   onAnalyze: () => Promise<void>;
   onCompare: () => Promise<void>;
@@ -31,7 +29,9 @@ export function JobCard({
   const [title, setTitle] = useState(job.title);
   const [company, setCompany] = useState(job.company ?? "");
   const [description, setDescription] = useState(job.description_text ?? "");
+  const [sourceUrl, setSourceUrl] = useState(job.source_url ?? "");
   const [busy, setBusy] = useState(false);
+  const [editError, setEditError] = useState("");
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -70,9 +70,24 @@ export function JobCard({
       </div>
 
       {editing ? (
-        <div className="form">
+        <form className="form" onSubmit={(event) => {
+          event.preventDefault();
+          setEditError("");
+          void run(async () => {
+            await onSave({
+              title: title.trim(),
+              company: company.trim() || null,
+              description_text: description.trim(),
+              source_url: sourceUrl.trim() || null,
+            });
+            setEditing(false);
+          }).catch((cause: unknown) => {
+            setEditError(cause instanceof Error ? cause.message : "Impossible de modifier l’offre.");
+          });
+        }}>
           <input
             aria-label="Intitulé"
+            required
             maxLength={180}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
@@ -83,28 +98,28 @@ export function JobCard({
             value={company}
             onChange={(event) => setCompany(event.target.value)}
           />
+          <input
+            aria-label="Lien de l’annonce"
+            type="url"
+            maxLength={8192}
+            value={sourceUrl}
+            onChange={(event) => setSourceUrl(event.target.value)}
+          />
           <textarea
             aria-label="Description"
             rows={8}
+            required
+            minLength={20}
             maxLength={20000}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
+          {editError && <InlineMessage tone="error">{editError}</InlineMessage>}
           <div className="row">
             <button
               className="primary"
-              type="button"
+              type="submit"
               disabled={busy || !title.trim()}
-              onClick={() =>
-                void run(async () => {
-                  await onSave({
-                    title: title.trim(),
-                    company: company.trim() || null,
-                    description_text: description.trim(),
-                  });
-                  setEditing(false);
-                })
-              }
             >
               Enregistrer
             </button>
@@ -112,7 +127,7 @@ export function JobCard({
               Annuler
             </button>
           </div>
-        </div>
+        </form>
       ) : (
         <>
           {open && <p className="job-preview">{job.description_text}</p>}
@@ -152,6 +167,10 @@ export function JobCard({
             </div>
           )}
           <div className="row">
+            <Link className="button primary icon-button" href={{ pathname: "/job", query: { prepare: job.id } }}>
+              Préparer cette offre
+            </Link>
+            {job.source_url && <a className="button icon-button" href={job.source_url} target="_blank" rel="noreferrer">Annonce d’origine</a>}
             <button type="button" className="icon-button" onClick={() => setOpen(!open)}>
               {open ? "Masquer" : "Aperçu"}
             </button>

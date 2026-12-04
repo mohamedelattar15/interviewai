@@ -361,7 +361,7 @@ export function InterviewPanel({
     return (
       <div className="stack">
         <p role="status">{error || "Chargement de l’entretien en cours…"}</p>
-        <Link href="/">Retour à la préparation</Link>
+        <Link href="/?mode=simulation">Retour à la préparation</Link>
       </div>
     );
   }
@@ -429,7 +429,7 @@ export function InterviewPanel({
           <Link className="button primary" href={`/history?session=${sessionId.current}`}>
             Voir l’entretien dans l’historique
           </Link>
-          {resumeId ? <Link href="/">Nouvel entretien</Link> : (
+          {resumeId ? <Link href="/?mode=simulation">Nouvel entretien</Link> : (
             <button onClick={resetInterview}>Nouvel entretien</button>
           )}
         </>

@@ -10,7 +10,7 @@ from app.core.config import get_settings
 from app.db.session import SessionFactory, engine
 from app.main import app
 from app.models import UsageRecord, User
-from app.services.llm import UsageContext
+from app.services.llm import TokenUsage, UsageContext
 from app.services.usage import estimate_cost, record_usage
 
 if sys.platform == "win32":
@@ -126,15 +126,17 @@ def test_personal_dashboard_aggregates_usage(monkeypatch) -> None:
                 await engine.dispose()
                 async with SessionFactory() as session:
                     user_id = await session.scalar(select(User.id).where(User.email == email))
-                    for status in ("ok", "ok", "failed"):
+                    assert user_id is not None
+                    for task, latency in (("decide", 50), ("decide", 100), ("evaluate", 300)):
+                        failed = task == "evaluate"
                         await record_usage(
-                            UsageContext(task="decide", prompt_version="test-v1", user_id=user_id),
+                            UsageContext(task=task, prompt_version="test-v1", user_id=user_id),
                             get_settings(),
                             0,
-                            FakeUsage(),
-                            150,
-                            status,
-                            None if status == "ok" else "TIMEOUT",
+                            TokenUsage() if failed else FakeUsage(),
+                            latency,
+                            "failed" if failed else "ok",
+                            "TIMEOUT" if failed else None,
                         )
                 await engine.dispose()
 
@@ -144,14 +146,27 @@ def test_personal_dashboard_aggregates_usage(monkeypatch) -> None:
             assert response.status_code == 200
             body = response.json()
             assert body["totals"]["requests"] == 3
-            assert body["totals"]["input_tokens"] == 3000
-            assert body["totals"]["output_tokens"] == 6000
+            assert body["totals"]["input_tokens"] == 2000
+            assert body["totals"]["output_tokens"] == 4000
+            assert body["totals"]["estimated_requests"] == 2
             assert body["totals"]["average_latency_ms"] == 150
+            assert body["totals"]["p95_latency_ms"] == 300
+            assert body["totals"]["latency_samples"] == 3
             assert body["totals"]["success_rate"] == 0.6667
             assert body["totals"]["failures"] == 1
             assert body["cost_is_estimate"] is True
             assert body["by_model"][0]["requests"] == 3
+            assert [(task["task"], task["requests"], task["failures"]) for task in body["by_task"]] == [
+                ("decide", 2, 0),
+                ("evaluate", 1, 1),
+            ]
+            assert body["by_task"][1]["estimated_cost"] is None
             assert sum(point["requests"] for point in body["series"]) == 3
+            assert sum(point["failures"] for point in body["series"]) == 1
+
+            recent = client.get("/api/v1/usage/requests?days=7")
+            assert recent.status_code == 200
+            assert [row["error_code"] for row in recent.json() if row["status"] == "failed"] == ["TIMEOUT"]
 
             empty = client.get("/api/v1/usage/dashboard?days=0")
             assert empty.status_code == 200

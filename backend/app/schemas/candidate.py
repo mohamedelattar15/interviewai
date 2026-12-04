@@ -2,11 +2,24 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AnyHttpUrl, BaseModel, Field, TypeAdapter, field_validator
 
 from app.workflows.state import Language
 
 Skill = str
+MAX_JOB_URL_LENGTH = 8192
+MAX_JOB_DESCRIPTION_LENGTH = 20000
+http_url = TypeAdapter(AnyHttpUrl)
+
+
+def validate_job_url(value: str) -> str:
+    url = http_url.validate_python(value.strip())
+    if url.username is not None or url.password is not None:
+        raise ValueError("The URL must not contain credentials.")
+    normalized = str(url)
+    if len(normalized) > MAX_JOB_URL_LENGTH:
+        raise ValueError("The URL is too long.")
+    return normalized
 
 
 class ExperienceEntry(BaseModel):
@@ -61,7 +74,8 @@ class ProfileResponse(ProfileUpdate):
 class JobDescriptionCreate(BaseModel):
     title: str = Field(min_length=1, max_length=180)
     company: str | None = Field(default=None, max_length=180)
-    description_text: str = Field(min_length=20, max_length=20000)
+    description_text: str = Field(min_length=20, max_length=MAX_JOB_DESCRIPTION_LENGTH)
+    source_url: str | None = Field(default=None, max_length=MAX_JOB_URL_LENGTH)
 
     @field_validator("title", "description_text")
     @classmethod
@@ -78,6 +92,26 @@ class JobDescriptionCreate(BaseModel):
             return None
         return value.strip() or None
 
+    @field_validator("source_url")
+    @classmethod
+    def validate_source_url(cls, value: str | None) -> str | None:
+        return validate_job_url(value) if value and value.strip() else None
+
+
+class JobImportRequest(BaseModel):
+    url: str = Field(max_length=MAX_JOB_URL_LENGTH)
+
+    @field_validator("url")
+    @classmethod
+    def validate_url(cls, value: str) -> str:
+        return validate_job_url(value)
+
+
+class JobImportPreview(BaseModel):
+    title: str = Field(max_length=180)
+    description_text: str = Field(min_length=20, max_length=MAX_JOB_DESCRIPTION_LENGTH)
+    truncated: bool = False
+
 
 class JobAnalysis(BaseModel):
     required_skills: list[str] = Field(default_factory=list, max_length=30)
@@ -93,6 +127,7 @@ class JobDescriptionResponse(BaseModel):
     title: str
     company: str | None
     description_text: str
+    source_url: str | None = None
     is_active: bool
     is_favorite: bool = False
     analysis: JobAnalysis | None = None
@@ -104,6 +139,7 @@ class JobDescriptionSummary(BaseModel):
     title: str
     company: str | None
     description_text: str
+    source_url: str | None = None
     is_active: bool
     is_favorite: bool = False
     analysis: JobAnalysis | None = None

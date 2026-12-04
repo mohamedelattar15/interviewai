@@ -138,25 +138,21 @@ export default function ProfilePage() {
 
   return (
     <div className="container compact">
-      <section className="card">
-        <div className="interview-head">
-          <div>
-            <h1>Mon parcours</h1>
-          </div>
+      <header className="workspace-header">
+        <div className="workspace-heading">
+          <h1>Mon parcours</h1>
+          <ViewPicker label="Sections du profil" options={VIEWS} value={view} onChange={setView} />
           <Link className="button primary" href="/job">
             Offre visée →
           </Link>
         </div>
-        <div className="workspace-toolbar" style={{ marginTop: 12 }}>
-          <ViewPicker label="Sections du profil" options={VIEWS} value={view} onChange={setView} />
-        </div>
         {(error || message) && (
-          <div className="stack" style={{ marginTop: 16 }}>
+          <div className="stack">
             {error && <InlineMessage tone="error">{error}</InlineMessage>}
             {message && <InlineMessage tone="success">{message}</InlineMessage>}
           </div>
         )}
-      </section>
+      </header>
 
       <div className="split-2" hidden={view !== "cv"}>
         <section className="card">

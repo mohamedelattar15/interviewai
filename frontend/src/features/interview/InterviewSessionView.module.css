@@ -135,6 +135,13 @@
   color: var(--muted);
 }
 
+@media screen and (min-width: 1120px) {
+  .session:has(> .answer) {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+    align-items: start;
+  }
+}
+
 @media (max-width: 560px) {
   .questionPanel {
     padding: 12px;

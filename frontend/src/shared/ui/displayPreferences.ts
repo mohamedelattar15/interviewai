@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { DISPLAY_STORAGE_KEY } from "./displayPreferenceKey";
 
 export type ListLayout = "list" | "cards";
-export type ThemePreference = "light" | "dark" | "system";
+export type ThemePreference = "light" | "dark";
 
 type DisplayPreferences = {
   listLayout: ListLayout;
@@ -20,7 +20,7 @@ const DEFAULTS: DisplayPreferences = {
   listLayout: "list",
   density: "compact",
   sectionNavigation: "auto",
-  theme: "system",
+  theme: "light",
   sidebar: "expanded",
   interviewLanguage: "fr",
 };
@@ -59,7 +59,7 @@ function readPreferences(snapshot: string): DisplayPreferences {
         saved?.sectionNavigation === "buttons" || saved?.sectionNavigation === "select"
           ? saved.sectionNavigation
           : DEFAULTS.sectionNavigation,
-      theme: saved?.theme === "light" || saved?.theme === "dark" ? saved.theme : DEFAULTS.theme,
+      theme: saved?.theme === "dark" ? "dark" : DEFAULTS.theme,
       sidebar: saved?.sidebar === "collapsed" ? "collapsed" : DEFAULTS.sidebar,
       interviewLanguage: saved?.interviewLanguage === "en" ? "en" : DEFAULTS.interviewLanguage,
     };
@@ -82,6 +82,10 @@ function writePreferences(preferences: DisplayPreferences) {
 
 export function useDisplayPreferences(): DisplayPreferences {
   return readPreferences(useSyncExternalStore(subscribe, getSnapshot, () => ""));
+}
+
+export function getDisplayTheme(): ThemePreference {
+  return readPreferences(getSnapshot()).theme;
 }
 
 export function updateDisplayPreferences(patch: Partial<DisplayPreferences>) {

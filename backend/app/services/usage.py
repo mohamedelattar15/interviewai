@@ -3,6 +3,7 @@
 import logging
 from datetime import datetime, timezone
 from decimal import Decimal
+from math import ceil
 from uuid import uuid4
 
 from sqlalchemy import func, select
@@ -104,10 +105,7 @@ def _bucket_key(created_at, granularity: str) -> str:
 
 
 async def usage_dashboard(db: AsyncSession, user_id, since=None) -> dict:
-    """Per-user analytics computed from stored usage rows.
-
-    Missing token counts stay null; costs are estimates from the stored schedule.
-    """
+    """Aggregate recorded operations and keep track of cost and latency coverage."""
     statement = select(UsageRecord).where(UsageRecord.user_id == user_id)
     if since is not None:
         statement = statement.where(UsageRecord.created_at >= since)
@@ -116,13 +114,14 @@ async def usage_dashboard(db: AsyncSession, user_id, since=None) -> dict:
     granularity = "hour" if since is not None and (datetime.now(timezone.utc) - since).days < 2 else "day"
     series: dict[str, dict] = {}
     by_model: dict[str, dict] = {}
+    by_task: dict[str, dict] = {}
+    latencies: list[int] = []
     totals = {
         "requests": len(rows),
         "input_tokens": 0,
         "output_tokens": 0,
         "estimated_cost": 0.0,
-        "latency_total": 0,
-        "latency_count": 0,
+        "estimated_requests": 0,
         "successes": 0,
         "failures": 0,
     }
@@ -130,9 +129,19 @@ async def usage_dashboard(db: AsyncSession, user_id, since=None) -> dict:
         key = _bucket_key(row.created_at, granularity)
         bucket = series.setdefault(
             key,
-            {"bucket": key, "requests": 0, "input_tokens": 0, "output_tokens": 0, "estimated_cost": 0.0},
+            {
+                "bucket": key,
+                "requests": 0,
+                "failures": 0,
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "estimated_cost": 0.0,
+            },
         )
+        failed = row.status != "ok"
+        tokens = (row.input_tokens or 0) + (row.output_tokens or 0)
         bucket["requests"] += 1
+        bucket["failures"] += failed
         bucket["input_tokens"] += row.input_tokens or 0
         bucket["output_tokens"] += row.output_tokens or 0
         cost = float(row.estimated_cost) if row.estimated_cost is not None else 0.0
@@ -149,21 +158,33 @@ async def usage_dashboard(db: AsyncSession, user_id, since=None) -> dict:
             },
         )
         model["requests"] += 1
-        model["tokens"] += (row.input_tokens or 0) + (row.output_tokens or 0)
+        model["tokens"] += tokens
         model["estimated_cost"] += cost
+
+        task = by_task.setdefault(
+            row.task,
+            {"task": row.task, "requests": 0, "failures": 0, "tokens": 0, "estimated_cost": None},
+        )
+        task["requests"] += 1
+        task["failures"] += failed
+        task["tokens"] += tokens
+        if row.estimated_cost is not None:
+            task["estimated_cost"] = (task["estimated_cost"] or 0.0) + cost
+            totals["estimated_requests"] += 1
 
         totals["input_tokens"] += row.input_tokens or 0
         totals["output_tokens"] += row.output_tokens or 0
         totals["estimated_cost"] += cost
         if row.latency_ms is not None:
-            totals["latency_total"] += row.latency_ms
-            totals["latency_count"] += 1
-        if row.status == "ok":
-            totals["successes"] += 1
-        else:
-            totals["failures"] += 1
+            latencies.append(row.latency_ms)
+        totals["failures"] += failed
+        totals["successes"] += not failed
 
     completed = totals["successes"] + totals["failures"]
+    latencies.sort()
+    for task in by_task.values():
+        if task["estimated_cost"] is not None:
+            task["estimated_cost"] = round(task["estimated_cost"], 6)
     return {
         "since": since.isoformat() if since else None,
         "granularity": granularity,
@@ -172,14 +193,16 @@ async def usage_dashboard(db: AsyncSession, user_id, since=None) -> dict:
             "input_tokens": totals["input_tokens"],
             "output_tokens": totals["output_tokens"],
             "estimated_cost": round(totals["estimated_cost"], 6),
-            "average_latency_ms": (
-                round(totals["latency_total"] / totals["latency_count"]) if totals["latency_count"] else None
-            ),
+            "estimated_requests": totals["estimated_requests"],
+            "average_latency_ms": round(sum(latencies) / len(latencies)) if latencies else None,
+            "latency_samples": len(latencies),
+            "p95_latency_ms": latencies[ceil(0.95 * len(latencies)) - 1] if latencies else None,
             "success_rate": round(totals["successes"] / completed, 4) if completed else None,
             "failures": totals["failures"],
         },
         "series": [series[key] for key in sorted(series)],
         "by_model": sorted(by_model.values(), key=lambda item: item["requests"], reverse=True),
+        "by_task": sorted(by_task.values(), key=lambda item: (-item["requests"], item["task"])),
         "price_schedule_version": PRICE_SCHEDULE_VERSION,
         "cost_is_estimate": True,
     }
@@ -200,6 +223,7 @@ async def usage_recent_requests(db: AsyncSession, user_id, since=None, limit: in
             "output_tokens": row.output_tokens,
             "latency_ms": row.latency_ms,
             "status": row.status,
+            "error_code": row.error_code,
             "estimated_cost": float(row.estimated_cost) if row.estimated_cost is not None else None,
         }
         for row in rows

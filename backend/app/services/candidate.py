@@ -86,6 +86,7 @@ def job_response(job: JobDescription) -> JobDescriptionResponse:
         title=job.title,
         company=job.company,
         description_text=job.description_text,
+        source_url=job.source_url,
         is_active=job.is_active,
         is_favorite=job.is_favorite,
         analysis=JobAnalysis.model_validate(job.analysis_json) if job.analysis_json else None,
@@ -118,6 +119,7 @@ async def list_job_descriptions(db: AsyncSession, user: User) -> list[JobDescrip
             title=job.title,
             company=job.company,
             description_text=job.description_text,
+            source_url=job.source_url,
             is_active=job.is_active,
             is_favorite=job.is_favorite,
             analysis=JobAnalysis.model_validate(job.analysis_json) if job.analysis_json else None,
@@ -308,6 +310,8 @@ async def update_job_description(
     job.title = payload.title
     job.company = payload.company
     job.description_text = payload.description_text
+    if "source_url" in payload.model_fields_set:
+        job.source_url = payload.source_url
     await db.commit()
     await db.refresh(job)
     return job_response(job)

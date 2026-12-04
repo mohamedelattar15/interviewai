@@ -1,0 +1,49 @@
+.workspace {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.panel :is(h2, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.skills li,
+.field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.skills strong {
+  overflow-wrap: anywhere;
+}
+
+.field :is(select, input) {
+  width: 100%;
+  min-width: 0;
+}
+
+.example {
+  white-space: pre-wrap;
+}
+
+.addSkill {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+@media (min-width: 1050px) {
+  .workspace { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}

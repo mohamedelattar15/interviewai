@@ -5,9 +5,11 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from sqlalchemy import delete
 
+from app.api import candidate
 from app.db.session import SessionFactory, engine
 from app.main import app
 from app.models import User
+from app.schemas.candidate import JobImportPreview
 
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
@@ -82,6 +84,7 @@ def test_profile_and_job_descriptions_are_owned_and_bounded() -> None:
                     "title": " Développeur Python ",
                     "company": " ",
                     "description_text": "Nous cherchons un développeur Python pour construire des API.",
+                    "source_url": "https://www.linkedin.com/jobs/view/123",
                 },
                 headers=headers,
             )
@@ -89,6 +92,7 @@ def test_profile_and_job_descriptions_are_owned_and_bounded() -> None:
             job = created.json()
             assert job["title"] == "Développeur Python"
             assert job["company"] is None
+            assert job["source_url"] == "https://www.linkedin.com/jobs/view/123"
 
             assert (
                 client.post(
@@ -101,6 +105,7 @@ def test_profile_and_job_descriptions_are_owned_and_bounded() -> None:
             listed = client.get("/api/v1/job-descriptions").json()
             assert listed[0]["id"] == job["id"]
             assert listed[0]["is_active"] is True
+            assert listed[0]["source_url"] == job["source_url"]
             assert client.get(f"/api/v1/job-descriptions/{job['id']}").status_code == 200
 
             register_and_login(client, email_b)
@@ -126,7 +131,11 @@ def test_job_offer_can_be_updated_activated_and_deleted() -> None:
             register_and_login(client, email)
             first = client.post(
                 "/api/v1/job-descriptions",
-                json={"title": "Offre A", "description_text": "Une description de poste assez longue."},
+                json={
+                    "title": "Offre A",
+                    "description_text": "Une description de poste assez longue.",
+                    "source_url": "https://careers.example.org/a",
+                },
                 headers=headers,
             ).json()
             second = client.post(
@@ -151,6 +160,7 @@ def test_job_offer_can_be_updated_activated_and_deleted() -> None:
             )
             assert updated.status_code == 200
             assert updated.json()["title"] == "Offre A modifi?e"
+            assert updated.json()["source_url"] == first["source_url"]
 
             assert (
                 client.delete(f"/api/v1/job-descriptions/{second['id']}", headers=headers).status_code == 204
@@ -158,6 +168,38 @@ def test_job_offer_can_be_updated_activated_and_deleted() -> None:
             remaining = client.get("/api/v1/job-descriptions").json()
             assert [item["id"] for item in remaining] == [first["id"]]
             assert remaining[0]["is_active"] is True
+    finally:
+
+        async def cleanup() -> None:
+            async with SessionFactory() as session:
+                await session.execute(delete(User).where(User.email == email))
+                await session.commit()
+            await engine.dispose()
+
+        asyncio.run(cleanup(), loop_factory=asyncio.SelectorEventLoop)
+
+
+def test_offer_import_returns_a_preview_without_saving(monkeypatch) -> None:
+    email = f"job-import-{uuid4().hex}@example.com"
+    headers = {"Origin": FRONTEND_ORIGIN}
+
+    async def fake_fetch(url: str) -> JobImportPreview:
+        assert url == "https://careers.example.org/poste"
+        return JobImportPreview(title="Offre de test", description_text="Description fictive assez longue.")
+
+    monkeypatch.setattr(candidate, "fetch_offer_preview", fake_fetch)
+
+    try:
+        with TestClient(app) as client:
+            path = "/api/v1/job-descriptions/import"
+            payload = {"url": "https://careers.example.org/poste"}
+            assert client.post(path, json=payload, headers=headers).status_code == 401
+            register_and_login(client, email)
+            preview = client.post(path, json=payload, headers=headers)
+            assert preview.status_code == 200
+            assert preview.json()["title"] == "Offre de test"
+            assert client.get("/api/v1/job-descriptions").json() == []
+            assert client.post(path, json={"url": "javascript:alert(1)"}, headers=headers).status_code == 422
     finally:
 
         async def cleanup() -> None:

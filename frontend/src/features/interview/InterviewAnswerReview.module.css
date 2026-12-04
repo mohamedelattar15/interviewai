@@ -1,0 +1,99 @@
+.review {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px;
+}
+
+.review h3,
+.question h4,
+.panel h5 {
+  margin: 0;
+}
+
+.questions {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.question,
+.panel,
+.responses form {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.note strong {
+  color: var(--ink);
+}
+
+.criteria {
+  font-size: .875rem;
+}
+
+.printLevels {
+  display: none;
+}
+
+@media print {
+  .printLevels { display: block; margin: 0; }
+}
+
+.criteria dl {
+  display: grid;
+  gap: 8px;
+  margin-block: 8px 0;
+}
+
+.criteria dd {
+  margin-inline-start: 0;
+  color: var(--muted);
+}
+
+.panel {
+  margin-block-start: 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--line);
+}
+
+.panel h5 {
+  font-size: 1rem;
+}
+
+.responses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr));
+  align-items: start;
+  gap: 8px;
+}
+
+.responses > * {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.responses p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.responses label {
+  font-weight: 700;
+}
+
+.responses form button {
+  justify-self: start;
+}

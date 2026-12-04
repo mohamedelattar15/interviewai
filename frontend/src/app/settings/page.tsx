@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import {
   resetDisplayPreferences,
@@ -15,22 +15,8 @@ const SECTIONS = [
   { id: "interview", label: "Entretien" },
 ] as const;
 
-const DARK_SCHEME = "(prefers-color-scheme: dark)";
-
-function subscribeToColorScheme(onChange: () => void) {
-  const scheme = window.matchMedia?.(DARK_SCHEME);
-  scheme?.addEventListener("change", onChange);
-  return () => scheme?.removeEventListener("change", onChange);
-}
-
-function systemTheme() {
-  const scheme = window.matchMedia?.(DARK_SCHEME);
-  return scheme ? (scheme.matches ? "sombre" : "clair") : null;
-}
-
 export default function SettingsPage() {
   const preferences = useDisplayPreferences();
-  const currentSystemTheme = useSyncExternalStore(subscribeToColorScheme, systemTheme, () => null);
   const [section, setSection] = useState<(typeof SECTIONS)[number]["id"]>("display");
   const sectionTitle = SECTIONS.find(({ id }) => id === section)?.label;
 
@@ -51,29 +37,22 @@ export default function SettingsPage() {
               <span>Thème</span>
               <select
                 value={preferences.theme}
-                aria-describedby="theme-explanation"
                 onChange={(event) => {
                   const theme = event.target.value;
-                  if (theme === "light" || theme === "dark" || theme === "system") {
+                  if (theme === "light" || theme === "dark") {
                     updateDisplayPreferences({ theme });
                   }
                 }}
               >
-                <option value="system">Système</option>
                 <option value="light">Clair</option>
-                <option value="dark">Noir et bleu azur</option>
+                <option value="dark">Noir et azur</option>
               </select>
             </label>
-            <p id="theme-explanation" className="muted theme-explanation" role="status">
-              {preferences.theme === "system"
-                ? `Suit automatiquement le thème de votre appareil.${currentSystemTheme ? ` Thème actuel : ${currentSystemTheme}.` : ""}`
-                : `Le thème ${preferences.theme === "dark" ? "noir et bleu azur" : "clair"} reste activé même si le thème de votre appareil change.`}
-            </p>
             <figure className="theme-preview">
               <span aria-hidden="true" />
               <span aria-hidden="true" />
               <span aria-hidden="true" />
-              <figcaption>Palette active</figcaption>
+              <figcaption>{preferences.theme === "dark" ? "Noir · Blanc · Bleu azur" : "Fond, texte et accent"}</figcaption>
             </figure>
           </div>
         )}

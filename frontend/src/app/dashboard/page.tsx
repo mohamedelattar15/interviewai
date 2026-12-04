@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 
+import { formatCost, formatNumber } from "@/features/usage/formatUsage";
+import { UsageJournal } from "@/features/usage/UsageJournal";
+import { UsageOverview } from "@/features/usage/UsageOverview";
 import {
   getUsageDashboard,
   getUsageRequests,
@@ -22,46 +25,34 @@ const CHARTS = [
   { id: "requests", label: "Requêtes" },
   { id: "tokens", label: "Tokens" },
   { id: "cost", label: "Coût estimé" },
+  { id: "failures", label: "Échecs" },
 ] as const;
 
 const RANGES = [
-  { label: "Aujourd’hui", days: 1 },
+  { label: "24 h", days: 1 },
   { label: "7 jours", days: 7 },
   { label: "30 jours", days: 30 },
   { label: "Tout", days: 0 },
 ];
 
-function formatNumber(value: number | null): string {
-  if (value === null) return "—";
-  return new Intl.NumberFormat("fr-FR").format(value);
-}
+const RECENT_LIMIT = 25;
 
-function formatCost(value: number | null): string {
-  if (value === null) return "—";
-  return `${value.toFixed(4)} $`;
-}
-
-function formatPercent(value: number | null): string {
-  if (value === null) return "—";
-  return `${(value * 100).toFixed(1)} %`;
-}
-
-function Sparkline({ points, color }: { points: number[]; color: string }) {
-  if (points.length < 2) {
-    return <p className="item-meta">Pas assez de données pour tracer une courbe.</p>;
-  }
-  const max = Math.max(...points, 1);
+function Sparkline({ points, color, label }: { points: number[]; color: string; label: string }) {
+  const max = Math.max(...points);
   const width = 560;
   const height = 150;
-  if (max === 0) {
-    return <p className="item-meta">Aucune valeur ? afficher sur la p?riode.</p>;
+  if (max <= 0) {
+    return <p className="item-meta">Aucune valeur positive sur la période.</p>;
+  }
+  if (points.length < 2) {
+    return <p className="item-meta">Une seule période avec des données. La courbe nécessite deux points.</p>;
   }
   const step = width / (points.length - 1);
   const path = points
     .map((value, index) => `${index === 0 ? "M" : "L"}${index * step},${height - (value / max) * height}`)
     .join(" ");
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img" aria-label="Évolution">
+    <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img" aria-label={label}>
       <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
@@ -91,28 +82,34 @@ export default function DashboardPage() {
   const [days, setDays] = useState(7);
   const [data, setData] = useState<UsageDashboard | null>(null);
   const [error, setError] = useState("");
+  const [requestsError, setRequestsError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [refresh, setRefresh] = useState(0);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [requests, setRequests] = useState<UsageRequest[]>([]);
   const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("overview");
   const [chart, setChart] = useState<(typeof CHARTS)[number]["id"]>("requests");
 
   useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
     setError("");
-    void Promise.all([getUsageDashboard(days), getUsageRequests(days, 25)])
-      .then(([loaded, recent]) => {
-        setData(loaded);
-        setRequests(recent);
-        setUpdatedAt(new Date());
-      })
-      .catch((cause: unknown) =>
-        setError(cause instanceof Error ? cause.message : "Chargement impossible."),
-      )
-      .finally(() => setLoading(false));
-  }, [days]);
+    setRequestsError("");
+    void Promise.allSettled([
+      getUsageDashboard(days, controller.signal),
+      getUsageRequests(days, RECENT_LIMIT, controller.signal),
+    ]).then(([dashboard, journal]) => {
+      if (controller.signal.aborted) return;
+      setData(dashboard.status === "fulfilled" ? dashboard.value : null);
+      setRequests(journal.status === "fulfilled" ? journal.value : []);
+      setUpdatedAt(dashboard.status === "fulfilled" ? new Date() : null);
+      if (dashboard.status === "rejected") setError("Impossible de charger les statistiques d’usage.");
+      if (journal.status === "rejected") setRequestsError("Impossible de charger les requêtes récentes.");
+      setLoading(false);
+    });
+    return () => controller.abort();
+  }, [days, refresh]);
 
-  const totals = data?.totals;
   const series = data?.series ?? [];
   const points = series.map((point) => ({
     label: point.bucket,
@@ -122,78 +119,39 @@ export default function DashboardPage() {
 
   return (
     <div className="container wide compact">
-      <section className="card">
-        <div className="interview-head">
-          <div>
-            <h1>Usage de l’IA</h1>
-          </div>
-          <div className="stack">
-            <div className="row" role="group" aria-label="Période">
-              {RANGES.map((range) => (
-                <button
-                  key={range.days}
-                  className={days === range.days ? "primary" : ""}
-                  aria-pressed={days === range.days}
-                  onClick={() => setDays(range.days)}
-                >
-                  {range.label}
-                </button>
-              ))}
-            </div>
-            <span className="item-meta">
-              {updatedAt ? `Mis à jour à ${updatedAt.toLocaleTimeString("fr-FR")}` : "Chargement…"}
-            </span>
-          </div>
-        </div>
-        <div className="workspace-toolbar" style={{ marginTop: 12 }}>
+      <header className="workspace-header">
+        <div className="workspace-heading">
+          <h1>Usage de l’IA</h1>
           <ViewPicker label="Vue des statistiques" options={VIEWS} value={view} onChange={setView} />
+          <div className="row" role="group" aria-label="Période">
+            {RANGES.map((range) => (
+              <button
+                key={range.days}
+                className={days === range.days ? "primary" : ""}
+                aria-pressed={days === range.days}
+                onClick={() => setDays(range.days)}
+              >
+                {range.label}
+              </button>
+            ))}
+          </div>
+          <button type="button" disabled={loading} onClick={() => setRefresh((current) => current + 1)}>
+            Actualiser
+          </button>
         </div>
-        {error && <InlineMessage tone="error">{error}</InlineMessage>}
-      </section>
+        {!loading && updatedAt && (
+          <span className="item-meta">Mis à jour à {updatedAt.toLocaleTimeString("fr-FR")}</span>
+        )}
+        {!loading && error && <InlineMessage tone="error">{error}</InlineMessage>}
+      </header>
 
-      {loading && !data && <InlineMessage>Chargement des statistiques…</InlineMessage>}
+      {loading && <InlineMessage>Chargement des statistiques…</InlineMessage>}
 
-      {data && (
+      {!loading && (
         <>
-          {view === "overview" && <section className="card">
-            <h2>Indicateurs</h2>
-            <dl className="kpi-list">
-              <div className="kpi-row">
-                <dt>Requêtes</dt>
-                <dd>{formatNumber(totals?.requests ?? 0)}</dd>
-                <span className="item-meta">Appels envoyés au fournisseur</span>
-              </div>
-              <div className="kpi-row">
-                <dt>Tokens</dt>
-                <dd>{formatNumber((totals?.input_tokens ?? 0) + (totals?.output_tokens ?? 0))}</dd>
-                <span className="item-meta">
-                  {formatNumber(totals?.input_tokens ?? 0)} entrée ·{" "}
-                  {formatNumber(totals?.output_tokens ?? 0)} sortie
-                </span>
-              </div>
-              <div className="kpi-row">
-                <dt>Coût estimé</dt>
-                <dd>{formatCost(totals?.estimated_cost ?? 0)}</dd>
-                <span className="item-meta">Grille {data.price_schedule_version} — estimation</span>
-              </div>
-              <div className="kpi-row">
-                <dt>Latence moyenne</dt>
-                <dd>
-                  {totals?.average_latency_ms === null || totals?.average_latency_ms === undefined
-                    ? "—"
-                    : `${formatNumber(totals.average_latency_ms)} ms`}
-                </dd>
-                <span className="item-meta">Mesurée quand le fournisseur répond</span>
-              </div>
-              <div className="kpi-row">
-                <dt>Taux de succès</dt>
-                <dd>{formatPercent(totals?.success_rate ?? null)}</dd>
-                <span className="item-meta">{formatNumber(totals?.failures ?? 0)} échec(s)</span>
-              </div>
-            </dl>
-          </section>}
+          {view === "overview" && data && <UsageOverview data={data} />}
 
-          {view === "charts" && (series.length === 0 ? (
+          {view === "charts" && data && (series.length === 0 ? (
             <section className="card">
               <p className="muted">Aucun appel enregistré sur cette période. Lancez un entretien ou analysez un CV.</p>
             </section>
@@ -202,7 +160,7 @@ export default function DashboardPage() {
               <ViewPicker label="Graphique affiché" options={CHARTS} value={chart} onChange={setChart} />
               {chart === "requests" && <div>
                 <h2>Requêtes dans le temps</h2>
-                <Sparkline points={series.map((point) => point.requests)} color="var(--green)" />
+                <Sparkline points={series.map((point) => point.requests)} color="var(--green)" label="Évolution des requêtes suivies" />
               </div>}
               {chart === "tokens" && <div>
                 <h2>Tokens par période</h2>
@@ -213,45 +171,22 @@ export default function DashboardPage() {
               </div>}
               {chart === "cost" && <div>
                 <h2>Coût estimé dans le temps</h2>
-                <Sparkline points={series.map((point) => point.estimated_cost)} color="var(--amber)" />
+                <Sparkline points={series.map((point) => point.estimated_cost)} color="var(--amber)" label="Évolution du coût estimé" />
+              </div>}
+              {chart === "failures" && <div>
+                <h2>Échecs dans le temps</h2>
+                {series.every((point) => point.failures !== undefined) ? (
+                  <Sparkline points={series.map((point) => point.failures ?? 0)} color="var(--amber)" label="Évolution du nombre d’échecs" />
+                ) : (
+                  <InlineMessage>Cette tendance nécessite la nouvelle version du serveur.</InlineMessage>
+                )}
               </div>}
             </section>
           ))}
 
-          {view === "requests" && <section className="card">
-            <h2>Requêtes récentes</h2>
-            {requests.length === 0 ? (
-              <InlineMessage>Aucune requête sur la période.</InlineMessage>
-            ) : (
-              <PageSlice key={days} items={requests} size={5} label="Pages des requêtes">
-                {(visible) => (
-                  <ul className="request-list">
-                    {visible.map((request, position) => (
-                      <li key={`${request.created_at}-${position}`}>
-                        <details className="recap">
-                          <summary>
-                            {request.task} · {new Date(request.created_at).toLocaleString("fr-FR")}{" "}
-                            <span className={`badge${request.status === "ok" ? "" : " badge-error"}`}>
-                              {request.status === "ok" ? "Succès" : "Échec"}
-                            </span>
-                          </summary>
-                          <dl className="recap-list">
-                            <div><dt>Modèle</dt><dd>{request.model_name}</dd></div>
-                            <div><dt>Entrée</dt><dd>{formatNumber(request.input_tokens)}</dd></div>
-                            <div><dt>Sortie</dt><dd>{formatNumber(request.output_tokens)}</dd></div>
-                            <div><dt>Latence</dt><dd>{request.latency_ms === null ? "—" : `${formatNumber(request.latency_ms)} ms`}</dd></div>
-                            <div><dt>Coût estimé</dt><dd>{formatCost(request.estimated_cost)}</dd></div>
-                          </dl>
-                        </details>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </PageSlice>
-            )}
-          </section>}
+          {view === "requests" && <UsageJournal requests={requests} limit={RECENT_LIMIT} error={requestsError} />}
 
-          {view === "models" && <section className="card">
+          {view === "models" && data && <section className="card">
             <h2>Par modèle</h2>
             {data.by_model.length === 0 ? (
               <p className="muted">Aucun modèle utilisé sur la période.</p>

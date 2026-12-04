@@ -67,6 +67,7 @@ export interface JobDescription {
   title: string;
   company: string | null;
   description_text: string;
+  source_url?: string | null;
   is_active: boolean;
   is_favorite: boolean;
   analysis: JobAnalysis | null;
@@ -84,6 +85,14 @@ export interface OfferComparison {
 }
 
 export type JobDescriptionSummary = JobDescription;
+
+export type JobDescriptionInput = Pick<JobDescription, "title" | "company" | "description_text" | "source_url">;
+
+export interface JobImportPreview {
+  title: string;
+  description_text: string;
+  truncated: boolean;
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
@@ -104,7 +113,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       | { error?: { message?: string }; detail?: string | { msg?: string }[] }
       | null;
     if (response.status === 401) throw new Error("L’API refuse l’accès au profil. Vérifiez le mode personnel.");
-    if (response.status === 422) throw new Error("Vérifiez les longueurs des champs saisis.");
+    if (response.status === 422 && !body?.error?.message) throw new Error("Vérifiez les champs saisis.");
     const detail = Array.isArray(body?.detail) ? body?.detail[0]?.msg : body?.detail;
     throw new Error(body?.error?.message ?? detail ?? "La demande n’a pas abouti.");
   }
@@ -123,12 +132,12 @@ export function listJobDescriptions(): Promise<JobDescriptionSummary[]> {
   return request("/job-descriptions");
 }
 
-export function createJobDescription(input: {
-  title: string;
-  company: string | null;
-  description_text: string;
-}): Promise<JobDescription> {
+export function createJobDescription(input: JobDescriptionInput): Promise<JobDescription> {
   return request("/job-descriptions", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function importJobDescription(url: string): Promise<JobImportPreview> {
+  return request("/job-descriptions/import", { method: "POST", body: JSON.stringify({ url }) });
 }
 
 export interface CvDocument {
@@ -195,7 +204,7 @@ export function saveConsent(
 
 export function updateJobDescription(
   id: string,
-  input: { title: string; company: string | null; description_text: string },
+  input: JobDescriptionInput,
 ): Promise<JobDescription> {
   return request(`/job-descriptions/${id}`, { method: "PUT", body: JSON.stringify(input) });
 }

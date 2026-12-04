@@ -132,13 +132,25 @@ export function endInterview(id: string): Promise<TurnResponse> {
   return request(`/interviews/${id}/end`, { method: "POST" });
 }
 
+export interface QuestionFeedback {
+  question_id: string;
+  question: string;
+  levels: Record<string, string>;
+  evidence?: {
+    name: string;
+    level: string;
+    evidence: string[];
+    improvement: string | null;
+  }[];
+}
+
 export interface PracticeReport {
   session_id: string;
   summary: string;
   strengths: string[];
   improvement_areas: string[];
   practice_suggestions: string[];
-  per_question: { question_id: string; question: string; levels: Record<string, string> }[];
+  per_question: QuestionFeedback[];
   limitations: string[];
   missing_evaluations: number;
 }

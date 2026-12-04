@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import current_active_user
 from app.core.config import get_settings
+from app.core.rate_limit import check
 from app.db.session import get_async_session
 from app.models import JobDescription, User
 from app.schemas.candidate import (
@@ -17,6 +18,8 @@ from app.schemas.candidate import (
     JobDescriptionCreate,
     JobDescriptionResponse,
     JobDescriptionSummary,
+    JobImportPreview,
+    JobImportRequest,
     OfferComparison,
     ProfileResponse,
     ProfileUpdate,
@@ -44,6 +47,7 @@ from app.services.candidate import (
 from app.services.consent import latest_decision, notice_text, notice_version, record_decision
 from app.services.deletion import delete_account
 from app.services.offer_analysis import analyse_and_store, compare_offer
+from app.services.offer_import import fetch_offer_preview
 from app.services.usage import usage_dashboard, usage_recent_requests, usage_summary
 from app.services.writing import suggest_writing
 from app.workflows.state import Language
@@ -90,6 +94,15 @@ async def read_job(
     user: User = Depends(current_active_user),
 ) -> JobDescriptionResponse:
     return await owned_job_description(db, job_id, user)
+
+
+@router.post("/job-descriptions/import", response_model=JobImportPreview)
+async def preview_job_import(
+    payload: JobImportRequest,
+    user: User = Depends(current_active_user),
+) -> JobImportPreview:
+    check(f"job-import:{user.id}", get_settings().session_rate_limit_per_minute)
+    return await fetch_offer_preview(payload.url)
 
 
 @router.get("/cv", response_model=list[CvDocumentResponse])

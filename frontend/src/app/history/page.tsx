@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 
+import { ExpressHistory } from "@/features/interview/ExpressHistory";
+import { InterviewAnswerReview } from "@/features/interview/InterviewAnswerReview";
 import {
   getInterview,
   getReport,
@@ -35,10 +38,24 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 export default function HistoryPage() {
+  return (
+    <Suspense fallback={<p className="container" role="status">Chargement de l’historique…</p>}>
+      <HistoryView />
+    </Suspense>
+  );
+}
+
+function HistoryView() {
+  const params = useSearchParams();
+  return params.get("mode") === "express" ? <ExpressHistory /> : <SimulationHistory />;
+}
+
+function SimulationHistory() {
   const { listLayout } = useDisplayPreferences();
   const [interviews, setInterviews] = useState<InterviewSummary[]>([]);
   const [selected, setSelected] = useState<InterviewDetail | null>(null);
   const [report, setReport] = useState<PracticeReport | null>(null);
+  const [reportPending, setReportPending] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "complete" | "created">("all");
   const [typeFilter, setTypeFilter] = useState<"all" | "technical" | "hr" | "behavioral">("all");
   const [langFilter, setLangFilter] = useState<"all" | "fr" | "en">("all");
@@ -51,6 +68,7 @@ export default function HistoryPage() {
   const [loadingProgress, setLoadingProgress] = useState(false);
   const [error, setError] = useState("");
   const [view, setView] = useState<(typeof HISTORY_VIEWS)[number]["id"]>("list");
+  const detailRequest = useRef(0);
 
   useEffect(() => {
     void listInterviews()
@@ -67,17 +85,27 @@ export default function HistoryPage() {
   }, []);
 
   async function open(id: string) {
+    const request = ++detailRequest.current;
     setError("");
-    setReport(null);
+    setReportPending(false);
     try {
       const detail = await getInterview(id);
+      if (request !== detailRequest.current) return;
+      setReport(null);
       setSelected(detail);
       setView("detail");
       if (detail.status === "complete") {
-        setReport(await getReport(id).catch(() => null));
+        setReportPending(true);
+        const practiceReport = await getReport(id).catch(() => null);
+        if (request === detailRequest.current) {
+          setReport(practiceReport);
+          setReportPending(false);
+        }
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Entretien indisponible.");
+      if (request === detailRequest.current) {
+        setError(cause instanceof Error ? cause.message : "Entretien indisponible.");
+      }
     }
   }
 
@@ -140,31 +168,38 @@ export default function HistoryPage() {
   const recurringAreas = countRecurring(progressReports.flatMap((r) => r.improvement_areas));
 
   return (
-    <div className="container compact">
-      <section className="card no-print">
-        <div className="workspace-toolbar">
+    <div className="container compact history-workspace" data-view={view}>
+      <header className="workspace-header no-print">
+        <div className="workspace-heading">
           <h1>Vos entraînements</h1>
-          <Link href="/">Nouvel entretien</Link>
-        </div>
-        <div className="section-controls no-print">
-          <ViewPicker
-            label="Vues de l’historique"
-            options={HISTORY_VIEWS.filter(({ id }) =>
-              id === "list" || (id === "detail" ? Boolean(selected) : completedInterviews.length >= 2)
-            )}
-            value={view}
-            onChange={setView}
-          />
-          {view === "list" && <ListLayoutPicker value={listLayout} />}
+          <div className="section-controls">
+            <ViewPicker
+              label="Vues de l’historique"
+              options={HISTORY_VIEWS.filter(({ id }) =>
+                id === "list" || (id === "detail" ? Boolean(selected) : completedInterviews.length >= 2)
+              )}
+              value={view}
+              onChange={setView}
+            />
+            {view === "list" && <ListLayoutPicker value={listLayout} />}
+          </div>
+          <div className="row">
+            <Link href="/history?mode=express">Tentatives express</Link>
+            <Link href="/?mode=simulation">Nouvel entretien</Link>
+          </div>
         </div>
         {error && (
           <InlineMessage tone="error">
             {error}
           </InlineMessage>
         )}
-      </section>
+      </header>
 
-      <section className="card no-print workspace-section" hidden={view !== "list"}>
+      <section
+        className="card no-print workspace-section history-master"
+        aria-label="Liste des entraînements"
+        hidden={view !== "list" && view !== "detail"}
+      >
         {interviews.length > 0 && (
           <div className="compact-filters">
             <input
@@ -230,7 +265,11 @@ export default function HistoryPage() {
           {visible.map((interview) => (
             <li key={interview.id}>
               <div className="row between">
-                <button onClick={() => void open(interview.id)} style={{ flex: 1 }}>
+                <button
+                  type="button"
+                  aria-current={view === "detail" && selected?.id === interview.id ? "true" : undefined}
+                  onClick={() => void open(interview.id)}
+                >
                   <span className="row between">
                     <span>{new Date(interview.created_at).toLocaleString("fr-FR")}</span>
                     <span className="badge">{STATUS_LABELS[interview.status] ?? interview.status}</span>
@@ -360,12 +399,9 @@ export default function HistoryPage() {
       )}
 
       {selected && view === "detail" && (
-        <section className="card">
+        <section className="card workspace-section history-detail">
           <div className="row between">
-            <div>
-              <p className="eyebrow">Détail</p>
-              <h2>Questions et réponses</h2>
-            </div>
+            <h2>Questions et réponses</h2>
             {report && (
               <button type="button" className="no-print" onClick={() => window.print()}>
                 Exporter le rapport (PDF)
@@ -398,23 +434,6 @@ export default function HistoryPage() {
                   <p className="intro">{report.practice_suggestions.join(" · ")}</p>
                 </div>
               )}
-              {report.per_question.length > 0 && (
-                <div className="stack">
-                  <span className="stat-label">Observations par question</span>
-                  <ul className="list">
-                    {report.per_question.map((q) => (
-                      <li key={q.question_id}>
-                        <strong>{q.question}</strong>
-                        <p className="item-meta">
-                          {Object.entries(q.levels)
-                            .map(([dim, lvl]) => `${dim} : ${lvl}`)
-                            .join(" · ") || "Évaluation non disponible"}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
               {report.missing_evaluations > 0 && (
                 <p className="notice">
                   {report.missing_evaluations} réponse(s) sans évaluation exploitable (à retravailler).
@@ -422,6 +441,18 @@ export default function HistoryPage() {
               )}
               <p className="privacy-note">{report.limitations.join(" ")}</p>
             </div>
+          )}
+          {selected.status === "complete" && (
+            <>
+              {reportPending && <InlineMessage>Chargement du rapport…</InlineMessage>}
+              {!reportPending && !report && (
+                <div className="row no-print">
+                  <InlineMessage>Rapport indisponible pour le moment.</InlineMessage>
+                  <button type="button" onClick={() => void open(selected.id)}>Recharger le rapport</button>
+                </div>
+              )}
+              <InterviewAnswerReview key={selected.id} interview={selected} observations={report?.per_question ?? []} />
+            </>
           )}
           <details className="recap history-transcripts">
           <summary>Transcriptions ({selected.answers.length})</summary>

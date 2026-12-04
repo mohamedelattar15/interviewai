@@ -16,9 +16,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <script dangerouslySetInnerHTML={{ __html: `(() => {
           let theme;
           try { theme = JSON.parse(localStorage.getItem(${JSON.stringify(DISPLAY_STORAGE_KEY)}))?.theme; } catch {}
-          document.documentElement.dataset.theme = theme === "dark"
-            ? "azure" : theme === "light" || !matchMedia("(prefers-color-scheme: dark)").matches
-              ? "light" : "dark";
+          document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
         })();` }} />
       </head>
       <body>

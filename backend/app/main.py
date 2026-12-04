@@ -104,6 +104,13 @@ async def handle_http_error(_: Request, exc: HTTPException) -> JSONResponse:
         "INTERVIEW_START_TIMEOUT": "La préparation de l'entretien a dépassé le délai. Réessayez.",
         "REPORT_NOT_READY": "Le rapport n'est pas encore disponible. Terminez l'entretien puis réessayez.",
         "RESOURCE_NOT_FOUND": "La ressource demandée est introuvable.",
+        "JOB_IMPORT_LINKEDIN": "Conservez le lien LinkedIn et collez le texte utile de l’annonce.",
+        "JOB_IMPORT_PUBLIC_URL_REQUIRED": "La récupération nécessite un lien vers une page publique.",
+        "JOB_IMPORT_NOT_CONFIGURED": "La récupération DeepSeek nécessite une clé API configurée.",
+        "JOB_IMPORT_TIMEOUT": "DeepSeek n’a pas répondu à temps. Vous pouvez coller le texte de l’annonce.",
+        "JOB_IMPORT_UNAVAILABLE": "Page inaccessible via DeepSeek. Vous pouvez coller le texte de l’annonce.",
+        "JOB_IMPORT_EMPTY": "La page renvoyée contient trop peu de texte. Collez la description de l’offre.",
+        "JOB_IMPORT_PAYMENT_REQUIRED": "Solde DeepSeek insuffisant. Vous pouvez coller le texte.",
     }.get(code, code.replace("_", " ").capitalize())
     return JSONResponse(
         status_code=exc.status_code,

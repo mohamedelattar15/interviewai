@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { updateDisplayPreferences, useDisplayPreferences } from "./displayPreferences";
+import { getDisplayTheme, updateDisplayPreferences, useDisplayPreferences } from "./displayPreferences";
 
 const NAVIGATION = [
   {
@@ -49,16 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isSidebarExpanded = sidebar === "expanded";
 
   useEffect(() => {
-    const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
-    function syncTheme() {
-      document.documentElement.dataset.theme =
-        theme === "dark" ? "azure" : theme === "system" && colorScheme.matches ? "dark" : "light";
-    }
-    syncTheme();
-    if (theme === "system") {
-      colorScheme.addEventListener("change", syncTheme);
-      return () => colorScheme.removeEventListener("change", syncTheme);
-    }
+    document.documentElement.dataset.theme = getDisplayTheme();
   }, [theme]);
 
   return (

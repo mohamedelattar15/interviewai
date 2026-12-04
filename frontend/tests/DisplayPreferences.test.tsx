@@ -1,9 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, it } from "vitest";
 
 import SettingsPage from "@/app/settings/page";
+import { DISPLAY_STORAGE_KEY } from "@/shared/ui/displayPreferenceKey";
 import { ListLayoutPicker, ViewPicker } from "@/shared/ui/PageViews";
 import { useDisplayPreferences } from "@/shared/ui/displayPreferences";
 
@@ -27,7 +28,7 @@ function Controls() {
 
 afterEach(() => {
   cleanup();
-  localStorage.removeItem("interviewai.display.v1");
+  localStorage.removeItem(DISPLAY_STORAGE_KEY);
 });
 
 it("applies saved settings to the section navigation and list selector", async () => {
@@ -36,7 +37,11 @@ it("applies saved settings to the section navigation and list selector", async (
   await user.selectOptions(screen.getByLabelText("Offres et historique"), "cards");
   const sections = screen.getByRole("combobox", { name: "Section des paramètres" });
   await user.selectOptions(sections, "appearance");
-  await user.selectOptions(screen.getByLabelText("Thème"), "dark");
+  const themePicker = screen.getByRole("combobox", { name: "Thème" });
+  expect(within(themePicker).getAllByRole("option").map((option) => option.textContent))
+    .toEqual(["Clair", "Noir et azur"]);
+  await user.selectOptions(themePicker, "dark");
+  expect(screen.getByText("Noir · Blanc · Bleu azur")).toBeVisible();
   await user.selectOptions(sections, "interview");
   await user.selectOptions(screen.getByLabelText("Langue par défaut de l’entretien"), "en");
   await user.selectOptions(sections, "display");
@@ -54,5 +59,18 @@ it("applies saved settings to the section navigation and list selector", async (
   await user.click(screen.getByRole("button", { name: "Rétablir les valeurs par défaut" }));
   expect(screen.getByRole("combobox", { name: "Vue de test" })).toHaveValue("detail");
   expect(screen.getByRole("combobox", { name: "Affichage" })).toHaveValue("list");
-  expect(screen.getByLabelText("Préférences enregistrées")).toHaveTextContent("system · fr");
+  expect(screen.getByLabelText("Préférences enregistrées")).toHaveTextContent("light · fr");
+});
+
+it("falls back to light for the former system choice and keeps the other saved preferences", () => {
+  localStorage.setItem(DISPLAY_STORAGE_KEY, JSON.stringify({
+    theme: "system",
+    listLayout: "cards",
+    interviewLanguage: "en",
+  }));
+
+  render(<Controls />);
+
+  expect(screen.getByLabelText("Préférences enregistrées")).toHaveTextContent("light · en");
+  expect(screen.getByRole("combobox", { name: "Affichage" })).toHaveValue("cards");
 });

@@ -1,0 +1,95 @@
+.flow {
+  display: grid;
+  gap: 12px;
+}
+
+.flow :is(h1, h2, p) {
+  margin-block: 0;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+  gap: 8px 12px;
+  align-items: end;
+}
+
+.fields label,
+.editor {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.checklist {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.checklist label,
+.timerOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.checklist input,
+.timerOption input {
+  width: auto;
+  accent-color: var(--green);
+}
+
+.timer {
+  margin-inline-start: auto;
+  color: var(--green-dark);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.response {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.criteriaTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .875rem;
+}
+
+.criteriaTable caption {
+  text-align: start;
+  font-weight: 600;
+  margin-block-end: 4px;
+}
+
+.criteriaTable :is(th, td) {
+  padding: 6px;
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.criteriaTable tbody th {
+  font-weight: 400;
+}
+
+.newCheck {
+  color: var(--green-dark);
+  background: var(--green-soft);
+  font-weight: 700;
+}
+
+.versions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px;
+}
+
+.versions h3 {
+  margin: 0 0 4px;
+}
