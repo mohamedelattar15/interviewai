@@ -1,9 +1,12 @@
 """Record privacy-minimized LLM usage. Never stores prompt or response text."""
 
+import asyncio
 import logging
+from collections.abc import Callable, Sequence
 from datetime import datetime, timezone
 from decimal import Decimal
 from math import ceil
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from sqlalchemy import func, select
@@ -13,7 +16,12 @@ from app.core.config import Settings
 from app.db.session import SessionFactory
 from app.models import UsageRecord
 
+if TYPE_CHECKING:
+    from app.services.llm import TokenUsage, UsageContext
+
 logger = logging.getLogger("interviewai.usage")
+UsageSink = Callable[[UsageRecord], None]
+DEFERRED_USAGE_TIMEOUT_SECONDS = 2.0
 
 PRICE_SCHEDULE_VERSION = "2026-11-24"
 PRICE_PER_MILLION_INPUT = Decimal("0.30")
@@ -29,11 +37,26 @@ def estimate_cost(input_tokens: int | None, output_tokens: int | None) -> Decima
     ) / Decimal(1_000_000)
 
 
+async def _write_usage_records(records: Sequence[UsageRecord]) -> None:
+    async with SessionFactory() as db:
+        db.add_all(records)
+        await db.commit()
+
+
+async def flush_deferred_usage(records: Sequence[UsageRecord]) -> None:
+    # Write after the interview transaction releases its lock.
+    try:
+        async with asyncio.timeout(DEFERRED_USAGE_TIMEOUT_SECONDS):
+            await _write_usage_records(records)
+    except Exception as exc:
+        logger.warning("deferred_usage_failed count=%s error=%s", len(records), type(exc).__name__)
+
+
 async def record_usage(
-    context,
+    context: "UsageContext | None",
     settings: Settings,
     attempt: int,
-    usage,
+    usage: "TokenUsage",
     latency_ms: int,
     status: str,
     error_code: str | None,
@@ -41,28 +64,28 @@ async def record_usage(
     if context is None:
         return
     try:
-        async with SessionFactory() as db:
-            db.add(
-                UsageRecord(
-                    user_id=context.user_id,
-                    session_id=context.session_id,
-                    request_id=uuid4().hex,
-                    provider="deepseek",
-                    model_name=settings.llm_model_fast,
-                    task=context.task,
-                    language=context.language,
-                    prompt_version=context.prompt_version,
-                    attempt=attempt,
-                    input_tokens=usage.input_tokens,
-                    output_tokens=usage.output_tokens,
-                    latency_ms=latency_ms,
-                    status=status,
-                    error_code=error_code,
-                    price_schedule_version=PRICE_SCHEDULE_VERSION,
-                    estimated_cost=estimate_cost(usage.input_tokens, usage.output_tokens),
-                )
-            )
-            await db.commit()
+        record = UsageRecord(
+            user_id=context.user_id,
+            session_id=context.session_id,
+            request_id=uuid4().hex,
+            provider="deepseek",
+            model_name=settings.llm_model_fast,
+            task=context.task,
+            language=context.language,
+            prompt_version=context.prompt_version,
+            attempt=attempt,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            latency_ms=latency_ms,
+            status=status,
+            error_code=error_code,
+            price_schedule_version=PRICE_SCHEDULE_VERSION,
+            estimated_cost=estimate_cost(usage.input_tokens, usage.output_tokens),
+        )
+        if context.usage_sink is not None:
+            context.usage_sink(record)
+        else:
+            await _write_usage_records((record,))
     except Exception as exc:
         logger.warning("usage_record_failed error=%s", type(exc).__name__)
 

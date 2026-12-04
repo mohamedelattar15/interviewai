@@ -16,6 +16,7 @@ from app.models import (
     InterviewQuestion,
     InterviewSession,
     JobDescription,
+    UsageRecord,
     User,
 )
 from app.schemas.interview import (
@@ -29,7 +30,8 @@ from app.services.consent import history_retention_granted, require_processing_c
 from app.services.deletion import delete_thread_checkpoints
 from app.services.evaluation import build_report, evaluate_answer
 from app.services.interview_records import owned_interview
-from app.workflows.interview_graph import CLOSING
+from app.services.usage import UsageSink, flush_deferred_usage
+from app.workflows.interview_graph import CLOSING, InterviewRunContext
 from app.workflows.state import InterviewerTurn
 
 logger = logging.getLogger("interviewai.interviews")
@@ -246,29 +248,44 @@ async def submit_answer(
 ) -> TurnResponse:
     started = perf_counter()
     expired = False
-    async with db.begin():
-        interview = await owned_interview(db, interview_id, user_id, lock=True)
-        prior = await db.scalar(
-            select(AnswerEvent).where(
-                AnswerEvent.session_id == interview.id, AnswerEvent.event_key == payload.event_id
+    deferred_usage: list[UsageRecord] = []
+    try:
+        async with db.begin():
+            interview = await owned_interview(db, interview_id, user_id, lock=True)
+            prior = await db.scalar(
+                select(AnswerEvent).where(
+                    AnswerEvent.session_id == interview.id, AnswerEvent.event_key == payload.event_id
+                )
             )
-        )
-        if prior:
-            return TurnResponse.model_validate(prior.response_json)
-        if interview.status != "active" or not interview.started_at:
-            raise HTTPException(status_code=409, detail="SESSION_NOT_ACTIVE")
-        answered = await db.scalar(
-            select(func.count(AnswerEvent.id)).where(AnswerEvent.session_id == interview.id)
-        )
-        if (answered or 0) >= get_settings().max_answers_per_session:
-            raise HTTPException(status_code=429, detail="SESSION_ANSWER_LIMIT")
-        if session_expired(interview):
-            interview.status = "complete"
-            interview.finished_at = datetime.now(timezone.utc)
-            expired = True
-        response = None if expired else await advance_interview(db, graph, interview, payload)
+            if prior:
+                return TurnResponse.model_validate(prior.response_json)
+            if interview.status != "active" or not interview.started_at:
+                raise HTTPException(status_code=409, detail="SESSION_NOT_ACTIVE")
+            answered = await db.scalar(
+                select(func.count(AnswerEvent.id)).where(AnswerEvent.session_id == interview.id)
+            )
+            if (answered or 0) >= get_settings().max_answers_per_session:
+                raise HTTPException(status_code=429, detail="SESSION_ANSWER_LIMIT")
+            if session_expired(interview):
+                interview.status = "complete"
+                interview.finished_at = datetime.now(timezone.utc)
+                expired = True
+            response = (
+                None
+                if expired
+                else await advance_interview(db, graph, interview, payload, deferred_usage.append)
+            )
+    except Exception:
+        if deferred_usage:
+            await flush_deferred_usage(deferred_usage)
+        raise
     if expired:
         raise HTTPException(status_code=409, detail="SESSION_EXPIRED")
+    if deferred_usage:
+        if background is None:
+            await flush_deferred_usage(deferred_usage)
+        else:
+            background.add_task(flush_deferred_usage, tuple(deferred_usage))
     if background is not None and response is not None:
         answer_event_id = await db.scalar(
             select(AnswerEvent.id).where(
@@ -349,7 +366,11 @@ async def purge_session_content(db: AsyncSession, interview: InterviewSession) -
 
 
 async def advance_interview(
-    db: AsyncSession, graph, interview: InterviewSession, payload: AnswerRequest
+    db: AsyncSession,
+    graph,
+    interview: InterviewSession,
+    payload: AnswerRequest,
+    usage_sink: UsageSink | None = None,
 ) -> TurnResponse:
     config = graph_config(interview)
     snapshot = await graph.aget_state(config)
@@ -368,6 +389,7 @@ async def advance_interview(
             }
         ),
         config,
+        context=InterviewRunContext(usage_sink=usage_sink),
     )
     response = turn_response(interview, result)
     await persist_turn(

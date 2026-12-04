@@ -1,14 +1,17 @@
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
 from uuid import UUID, uuid4
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 
 from app.core.config import get_settings
 from app.services.llm import UsageContext, complete_json
+from app.services.usage import UsageSink
 from app.workflows.prompts import build_prompt
 from app.workflows.state import DecisionOutput, InterviewerTurn, InterviewState, Plan
 
@@ -24,7 +27,12 @@ CLOSING = {
 }
 
 
-def usage_context(state: InterviewState, task: str) -> UsageContext:
+@dataclass(frozen=True)
+class InterviewRunContext:
+    usage_sink: UsageSink | None = None
+
+
+def usage_context(state: InterviewState, task: str, usage_sink: UsageSink | None = None) -> UsageContext:
     try:
         session_id = UUID(state.get("interview_id", ""))
     except ValueError:
@@ -39,6 +47,7 @@ def usage_context(state: InterviewState, task: str) -> UsageContext:
         user_id=user_id,
         session_id=session_id,
         language=state.get("language"),
+        usage_sink=usage_sink,
     )
 
 
@@ -93,8 +102,7 @@ async def plan_questions(state: InterviewState) -> Plan:
 
 
 def build_graph(checkpointer: BaseCheckpointSaver):
-    """Build the interview graph. Nodes must not be async: the PostgreSQL saver
-    writes checkpoints synchronously, so an async node inside the async loop deadlocks."""
+    """Build the interview graph with run-scoped usage collection."""
 
     async def plan_interview(state: InterviewState) -> dict:
         plan = await plan_questions(state)
@@ -150,7 +158,7 @@ def build_graph(checkpointer: BaseCheckpointSaver):
             "answer_event_id": submission.get("event_id", ""),
         }
 
-    async def decide(state: InterviewState) -> dict:
+    async def decide(state: InterviewState, runtime: Runtime[InterviewRunContext]) -> dict:
         remaining = len(state["interview_plan"]) - state["question_index"] - 1
         started = perf_counter()
         variables = {
@@ -168,7 +176,7 @@ def build_graph(checkpointer: BaseCheckpointSaver):
             build_prompt("decide_user", **variables),
             DecisionOutput,
             150,
-            usage_context(state, "decide"),
+            usage_context(state, "decide", runtime.context.usage_sink if runtime.context else None),
         )
         history = state.get("usage", []) + [usage_record(usage, started)]
 
@@ -216,7 +224,7 @@ def build_graph(checkpointer: BaseCheckpointSaver):
             "usage": history,
         }
 
-    builder = StateGraph(InterviewState)
+    builder = StateGraph(InterviewState, context_schema=InterviewRunContext)
     builder.add_node("plan_interview", plan_interview)
     builder.add_node("prepare_turn", prepare_turn)
     builder.add_node("prepare_follow_up", prepare_follow_up)

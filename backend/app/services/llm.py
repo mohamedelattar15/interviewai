@@ -5,10 +5,10 @@ from typing import TypeVar
 from uuid import UUID
 
 from openai import AsyncOpenAI
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from app.core.config import get_settings
-from app.services.usage import record_usage
+from app.services.usage import UsageSink, record_usage
 
 T = TypeVar("T", bound=BaseModel)
 logger = logging.getLogger("interviewai.llm")
@@ -34,6 +34,7 @@ class UsageContext(BaseModel):
     user_id: UUID | None = None
     session_id: UUID | None = None
     language: str | None = None
+    usage_sink: UsageSink | None = Field(default=None, exclude=True, repr=False)
 
 
 async def complete_json(
