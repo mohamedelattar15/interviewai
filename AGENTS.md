@@ -1,5 +1,27 @@
 # Project Instructions
 
+## Skills Enforcement
+
+For every substantial task:
+
+1. Identify all relevant installed skills.
+2. Explicitly invoke relevant skills using their names.
+3. Read their complete SKILL.md instructions.
+4. Follow their actual workflows.
+5. Record evidence of their usage.
+
+Never confuse skill availability with skill execution.
+
+At the end of substantial tasks, provide a Skills Usage Report
+with:
+- Skill name
+- SKILL.md inspected
+- Workflow followed
+- Concrete contribution
+- Evidence or UNKNOWN status
+
+Do not force irrelevant skills into unrelated tasks.
+
 ## 1. Core Rules
 
 - Understand existing code before changing it.

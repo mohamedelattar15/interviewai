@@ -1,0 +1,219 @@
+{
+  "node_count": 1345,
+  "unverified_node_count": 0,
+  "raw_edge_count": 4045,
+  "non_object_edges": 0,
+  "missing_endpoint_edges": 0,
+  "dangling_endpoint_edges": 387,
+  "external_reference_edges": 2,
+  "self_loop_edges": 1,
+  "valid_candidate_edges": 3656,
+  "exact_duplicate_edges": 0,
+  "directed_unique_endpoint_pairs": 3356,
+  "directed_same_endpoint_collapsed_edges": 300,
+  "undirected_unique_endpoint_pairs": 3346,
+  "undirected_same_endpoint_collapsed_edges": 310,
+  "same_endpoint_group_count": 276,
+  "relation_variant_groups": 259,
+  "source_file_variant_groups": 0,
+  "source_location_variant_groups": 14,
+  "context_variant_groups": 7,
+  "post_build_graph_type": "Graph",
+  "post_build_node_count": 1408,
+  "post_build_edge_count": 3735,
+  "post_build_error": "",
+  "producer_suppression": {
+    "path": "C:\\Users\\lenovo\\AppData\\Roaming\\uv\\tools\\graphifyy\\Lib\\site-packages\\graphify\\extract.py",
+    "total_sites": 13,
+    "sites": [
+      {
+        "line": 2089,
+        "name": "seen_ids",
+        "tuple_arity": 0,
+        "sample": "seen_ids = {n[\"id\"] for n in nodes}"
+      },
+      {
+        "line": 2787,
+        "name": "seen_ids",
+        "tuple_arity": 0,
+        "sample": "seen_ids = {n[\"id\"] for n in nodes}"
+      },
+      {
+        "line": 2789,
+        "name": "seen_doc_refs",
+        "tuple_arity": 0,
+        "sample": "seen_doc_refs: set[str] = set()"
+      },
+      {
+        "line": 3415,
+        "name": "seen_ids",
+        "tuple_arity": 0,
+        "sample": "seen_ids: set[str] = {n[\"id\"] for n in nodes}"
+      },
+      {
+        "line": 3562,
+        "name": "seen_ids",
+        "tuple_arity": 0,
+        "sample": "seen_ids = {n.get(\"id\") for n in nodes}"
+      },
+      {
+        "line": 6034,
+        "name": "seen_keys",
+        "tuple_arity": 0,
+        "sample": "seen_keys: set[tuple] = set()"
+      },
+      {
+        "line": 6220,
+        "name": "seen_keys",
+        "tuple_arity": 0,
+        "sample": "seen_keys: set[tuple] = set()"
+      },
+      {
+        "line": 6328,
+        "name": "seen_bases",
+        "tuple_arity": 3,
+        "sample": "seen_bases: set[tuple[str, str, str]] = set()"
+      },
+      {
+        "line": 11305,
+        "name": "seen_ids",
+        "tuple_arity": 0,
+        "sample": "seen_ids: set[str] = set()"
+      },
+      {
+        "line": 11413,
+        "name": "seen_ids",
+        "tuple_arity": 0,
+        "sample": "seen_ids: set[str] = set()"
+      },
+      {
+        "line": 11492,
+        "name": "seen_ids",
+        "tuple_arity": 0,
+        "sample": "seen_ids: set[str] = set()"
+      },
+      {
+        "line": 12017,
+        "name": "seen_ids",
+        "tuple_arity": 0,
+        "sample": "seen_ids: set[str] = set()"
+      },
+      {
+        "line": 12018,
+        "name": "seen_edges",
+        "tuple_arity": 4,
+        "sample": "seen_edges: set[tuple[str, str, str, str | None]] = set()"
+      }
+    ],
+    "error": ""
+  },
+  "examples": [
+    {
+      "source": "github_workflows_ci_backend_steps",
+      "target": "github_workflows_ci_steps_run",
+      "edge_count": 5,
+      "relations": [
+        "contains"
+      ],
+      "source_files": [
+        ".github/workflows/ci.yml"
+      ],
+      "source_locations": [
+        "L43",
+        "L44",
+        "L45",
+        "L46",
+        "L47"
+      ],
+      "contexts": [
+        ""
+      ]
+    },
+    {
+      "source": "github_workflows_ci_frontend_steps",
+      "target": "github_workflows_ci_steps_run",
+      "edge_count": 3,
+      "relations": [
+        "contains"
+      ],
+      "source_files": [
+        ".github/workflows/ci.yml"
+      ],
+      "source_locations": [
+        "L61",
+        "L62",
+        "L63"
+      ],
+      "contexts": [
+        ""
+      ]
+    },
+    {
+      "source": "backend_app_api_candidate_read_consent",
+      "target": "backend_app_schemas_candidate_consentstatus",
+      "edge_count": 3,
+      "relations": [
+        "calls",
+        "references",
+        "uses"
+      ],
+      "source_files": [
+        "backend/app/api/candidate.py"
+      ],
+      "source_locations": [
+        "L180",
+        "L182",
+        "L185"
+      ],
+      "contexts": [
+        "",
+        "call",
+        "return_type"
+      ]
+    },
+    {
+      "source": "backend_app_services_candidate_profile_response",
+      "target": "backend_app_schemas_candidate_profileresponse",
+      "edge_count": 3,
+      "relations": [
+        "calls",
+        "references",
+        "uses"
+      ],
+      "source_files": [
+        "backend/app/services/candidate.py"
+      ],
+      "source_locations": [
+        "L44",
+        "L45"
+      ],
+      "contexts": [
+        "",
+        "call",
+        "return_type"
+      ]
+    },
+    {
+      "source": "backend_app_services_candidate_get_profile",
+      "target": "backend_app_schemas_candidate_profileresponse",
+      "edge_count": 3,
+      "relations": [
+        "calls",
+        "references",
+        "uses"
+      ],
+      "source_files": [
+        "backend/app/services/candidate.py"
+      ],
+      "source_locations": [
+        "L56",
+        "L59"
+      ],
+      "contexts": [
+        "",
+        "call",
+        "return_type"
+      ]
+    }
+  ]
+}
